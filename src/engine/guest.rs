@@ -180,6 +180,9 @@ pub struct Guest {
     mem: Memory,
     f: Funcs,
     state: State,
+    /// The memory after the last cell of a replay, which runs without the
+    /// copy. 0 if this instance replayed nothing.
+    replayed: u64,
     /// The module's TMPDIR, removed with the instance: the session never
     /// ends as clang would remove the .pcm `#pragma clang module build`
     /// writes there (NOTES.md §70).
@@ -238,8 +241,9 @@ fn lost(what: impl std::fmt::Display) -> CompilerError {
 
 impl Guest {
     /// A new instance, without a session, within `limits`. Above
-    /// `limits.memory`, after an accepted cell, a [`super::Log`] replays
-    /// the log in another ([`Compiler::over_memory`], docs/plan-repl.md §4).
+    /// `limits.memory`, after a request, a [`super::Log`] replays the log
+    /// in another, unless a replay would free little
+    /// ([`Compiler::over_memory`], docs/plan-repl.md §4).
     pub fn new(limits: Limits) -> io::Result<Guest> {
         let s = shared()?;
         let fail = |e: wasmtime::Error| io::Error::other(format!("sc.wasm: {e:?}"));
@@ -262,7 +266,7 @@ impl Guest {
         let inst = s.linker.instantiate(&mut store, &s.module).map_err(fail)?;
         let mem = inst.get_memory(&mut store, "memory").ok_or_else(|| io::Error::other("sc.wasm: no memory"))?;
         let f = funcs(&mut store, &inst).map_err(fail)?;
-        let mut g = Guest { limits, store, mem, f, state: State::Fresh, _tmp: tmp };
+        let mut g = Guest { limits, store, mem, f, state: State::Fresh, replayed: 0, _tmp: tmp };
         g.init(&inst, &cwd).map_err(fail)?;
         Ok(g)
     }
@@ -447,6 +451,9 @@ impl Compiler for Guest {
         if std::mem::take(&mut self.store.data_mut().over) {
             a.diags += &format!("sc: the compiler took more than {} MB\n", self.limits.memory.unwrap_or_default() >> 20);
         }
+        if mode == Mode::Replay {
+            self.replayed = self.mem.data_size(&self.store) as u64;
+        }
         // for mem- (test/session.py), in place of the process's RSS
         if std::env::var_os("SC_MEMORY_SIZE").is_some() {
             eprintln!("sc: memory.size {}", self.mem.data_size(&self.store));
@@ -471,8 +478,12 @@ impl Compiler for Guest {
         })
     }
 
+    /// Returns `true` if the memory is above the limit and above three times
+    /// what the last replay left, `false` otherwise. The copy before the
+    /// next cell alone doubles what the replay left, and another replay
+    /// would not free that.
     fn over_memory(&self) -> bool {
-        self.limits.memory.is_some_and(|m| self.mem.data_size(&self.store) as u64 > m)
+        self.limits.memory.is_some_and(|m| self.mem.data_size(&self.store) as u64 > m.max(3 * self.replayed))
     }
 }
 

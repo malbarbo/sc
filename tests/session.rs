@@ -2,7 +2,7 @@
 //! that sc embeds): a cell with an error, a crash, the replay, undo, the
 //! limits, Enter, the shown values and `:type`. The shared objects run in
 //! the loader (build/cargo/release/scload).
-use sc::engine::{CellStatus, Guest, Limits, Log};
+use sc::engine::{CellStatus, Compiler, Guest, Limits, Log, Mode};
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::io::{Read, Write};
@@ -126,6 +126,22 @@ fn limits() {
     let a = r.cell(b"#include <regex>").unwrap();
     assert_eq!(a.status, CellStatus::Error);
     assert!(a.diags.contains("the compiler took more than 0 MB"), "{a:?}");
+}
+
+/// A session above the memory limit asks for a replay. The replayed one, which
+/// the copy before its next cell takes above the limit again, does not.
+#[test]
+fn memory_after_replay() {
+    let over = |mode| {
+        let mut g = Guest::new(Limits { timeout: None, memory: Some(100 << 20) }).unwrap();
+        g.new_session(&args(true)).unwrap();
+        for (src, mode) in [("#include <iostream>", mode), ("#include <regex>", mode), ("int x = 1;", Mode::So)] {
+            assert_eq!(g.cell(src.as_bytes(), mode).unwrap().status, CellStatus::Ok, "{src}");
+        }
+        g.over_memory()
+    };
+    assert!(over(Mode::So));
+    assert!(!over(Mode::Replay));
 }
 
 /// Enter in the REPL: a cell whose first error is at its end stops short and

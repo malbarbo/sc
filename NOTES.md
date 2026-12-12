@@ -5209,8 +5209,11 @@ the exports. The `.cwasm` of `sc.wasm` goes into the binary with zstd -19
   while there is a call with a deadline. Stopped this way, the cell is an
   error and the session goes on. Before, the child died and the log was
   replayed. The module's memory, with the copy, goes up to twice the
-  limit. Above the limit, after an accepted cell, the `Repl` replays the
-  log in another instance (`over`);
+  limit. Above the limit, after a request, the `Repl` replays the log in
+  another instance (`over_memory`), but only above three times what the
+  last replay left. The copy alone doubles that. Without this rule, a
+  session of 538 MB after the replay went back to 1051 MB at the next
+  cell, and replayed again at each one, in 6 s;
 - the files. `sc.wasm` reads the session's headers and libraries from the
   package inside it (`sc_pack`) and sees the host's disk through `/` (on
   Windows, the drive of the directory as `/C:`), as the native engine
