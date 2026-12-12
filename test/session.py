@@ -90,13 +90,12 @@ KNOWN = {f'ses-{k}': v for k, v in {
 KNOWN[f'ses-{C}CodeGenCXX_microsoft-abi-emit-dependent'] = TMP
 BIG = ('an object of hundreds of MB: the corpus\'s sc.wasm fails to write it under wasmtime ("IO failure on output'
        ' stream: Out of memory"); a session links it in memory')
-HOST = {f'ses-{k}': BIG for k in (G + 'compile_20080625-1', G + 'compile_pr103813', C + 'SemaCXX_large-array-init')}
+KNOWN.update({f'ses-{k}': BIG for k in (G + 'compile_20080625-1', G + 'compile_pr103813', C + 'SemaCXX_large-array-init')})
 STACK = ('a recursion that overflows the 512 KiB of wasm stack the corpus gives sc.wasm; sc gives the compiler'
          ' 8 MiB (COMPILER_STACK)')
-HOST.update({f'ses-{k}': STACK for k in (G + 'compile_limits-pointer', C + 'Sema_deep_recursion', C + 'Sema_many-logical-ops',
-                                         C + 'CodeGenCXX_castexpr-basepathsize-threshold', C + 'CodeGenCXX_cxx2b-deducing-this')})
-HOST.update({f'ses-{k}': v for k, v in JS.items()})
-KNOWN.update(HOST)
+KNOWN.update({f'ses-{k}': STACK for k in (G + 'compile_limits-pointer', C + 'Sema_deep_recursion', C + 'Sema_many-logical-ops',
+                                          C + 'CodeGenCXX_castexpr-basepathsize-threshold', C + 'CodeGenCXX_cxx2b-deducing-this')})
+KNOWN.update({f'ses-{k}': v for k, v in JS.items()})
 # not run: names whose demangling grows exponentially, which wasm-ld does
 # for each cell's link (the corpus only compiles them); and one that takes
 # 49 s alone, which under 48 jobs passes the 120 s of a replay or not
@@ -308,9 +307,9 @@ def main():
     for n in bad:
         print('BAD', n)
     if len(ARGS) > 2:
-        # the corpus's IGNORE, in each slice
+        # the corpus's IGNORE, in each slice, and JS: the base runs on wasmtime
         base = {k: v for k, v in json.load(open(ARGS[2])).items()
-                if k in summary and k.split('-', 1)[1] not in IGNORE and k not in HOST}
+                if k in summary and k.split('-', 1)[1] not in {*IGNORE, *JS}}
         for k in diff(base, summary):
             print('DIFF', k)
             bad.append(k)
