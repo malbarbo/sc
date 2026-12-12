@@ -5,7 +5,8 @@
 use sc::engine::{CellStatus, Guest, Limits, Log};
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
-use std::{fs, io::Write};
+use std::io::{Read, Write};
+use std::fs;
 
 fn build() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("build").canonicalize().unwrap()
@@ -293,4 +294,47 @@ fn bom() {
     let (code, err) = sc(&["check"], "\u{feff}int x = y;\n");
     assert_eq!(code, Some(1));
     assert!(err.contains(".c:1:9: error:"), "{err}");
+}
+
+/// A first cell that the loader refuses, in the group of the libraries,
+/// leaves a session whose next cells allocate, and write a prompt before
+/// they read.
+#[test]
+fn first_cell_refused() {
+    let cells = r#"__attribute__((import_module("x"), import_name("y"))) void y(void); void f(void) { y(); }
+#include <stdio.h>
+#include <stdlib.h>
+int *p = NULL; p = malloc(4); *p = 41;
+int n = 0; printf("n? "); scanf("%d", &n); printf("%d\n", *p + n);
+"#;
+    for safety in ["off", "on"] {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_sc"))
+            .args(["-q", &format!("--safety={safety}")])
+            .env("XDG_DATA_HOME", "/dev/null")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut stdin = child.stdin.take().unwrap();
+        let mut stdout = child.stdout.take().unwrap();
+        stdin.write_all(cells.as_bytes()).unwrap();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let reader = std::thread::spawn(move || {
+            let mut prompt = [0; 3];
+            let _ = stdout.read_exact(&mut prompt);
+            let _ = tx.send(prompt);
+            let mut rest = String::new();
+            stdout.read_to_string(&mut rest).unwrap();
+            rest
+        });
+        let prompt = rx.recv_timeout(std::time::Duration::from_secs(30));
+        // the scanf that waits gets its number, whether the prompt came or not
+        stdin.write_all(b"1\n").unwrap();
+        drop(stdin);
+        let out = child.wait_with_output().unwrap();
+        assert_eq!(String::from_utf8_lossy(&out.stderr), "error: cell 1: unsupported import x.y\n", "{safety}");
+        assert_eq!(prompt.as_ref().map(|p| &p[..]), Ok(&b"n? "[..]), "{safety}");
+        assert_eq!(reader.join().unwrap(), "42\n", "{safety}");
+    }
 }

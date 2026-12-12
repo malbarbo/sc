@@ -715,8 +715,8 @@ impl<R: Runtime> Loader<R> {
             return Ok(p);
         };
         let p = align(b, align_);
-        self.bump = Some(p + size);
         self.reserve(p + size)?;
+        self.bump = Some(p + size);
         Ok(p)
     }
 
@@ -910,16 +910,18 @@ impl<R: Runtime> Loader<R> {
         self.collect(name, Cow::Borrowed(bytes), None, &mut HashSet::new(), &mut group)?;
         if group.iter().any(|p| p.info.exports.iter().any(|(n, _)| n == "__asan_init")) && self.asan.is_none() {
             // the shadow, after the stack: the first group has the memory to itself
-            match self.bump {
-                Some(b) if b <= SHADOW => self.bump = Some(SHADOW_END),
-                _ => fail!("ASan's runtime comes after the first modules, or the stack is over {SHADOW} bytes"),
+            if !self.bump.is_some_and(|b| b <= SHADOW) {
+                fail!("ASan's runtime comes after the first modules, or the stack is over {SHADOW} bytes");
             }
             self.reserve(SHADOW_END)?;
+            self.bump = Some(SHADOW_END);
             self.asan = Some(Vec::new());
         }
         self.journal = Some(Vec::new());
         let mut taken = Vec::new();
         let later = self.unresolved.later.len();
+        let data = self.asan.as_ref().map_or(0, Vec::len);
+        let reader = self.reader;
         let r = self.instantiate(name, &mut group, shadow, &mut taken);
         let journal = self.journal.take().unwrap_or_default();
         let insts = match r {
@@ -935,9 +937,17 @@ impl<R: Runtime> Loader<R> {
                 self.unresolved.slots.extend(taken);
                 // the GOT.mem of the group's instances, which nothing uses
                 self.unresolved.later.truncate(later);
+                if let Some(d) = &mut self.asan {
+                    d.truncate(data);
+                }
+                // one made for the group flushes the group's libc
+                self.reader = reader;
                 return Err(e);
             }
         };
+        // the heap is set up. After a first group that fails, the next one
+        // takes the memory after it, which is still zeroed
+        self.bump = None;
         self.resolve_later()?;
         for (p, (inst, base)) in group.iter().zip(insts) {
             self.loaded.insert(p.name.clone());
@@ -998,7 +1008,7 @@ impl<R: Runtime> Loader<R> {
                 }
             }
         }
-        if let Some(b) = self.bump.take() {
+        if let Some(b) = self.bump {
             // the heap starts after the first group and has the rest of its page
             let base = align(b, 16);
             self.reserve(base + 1)?;
