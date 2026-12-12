@@ -253,3 +253,25 @@ fn type_of() {
     }
     assert_eq!(r.cell(b"T u = t;").unwrap().status, CellStatus::Ok);
 }
+
+/// Each way out of sc's REPL saves the history.
+#[cfg(target_os = "linux")]
+#[test]
+fn history() {
+    for (name, end) in [("eof", ""), ("quit", ":quit\n"), ("exit", "#include <stdlib.h>\nexit(0);\n")] {
+        let dir = std::env::temp_dir().join(format!("sc-history-{}-{name}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let mut child = Command::new(env!("CARGO_BIN_EXE_sc"))
+            .env("XDG_DATA_HOME", &dir)
+            .env("XDG_CONFIG_HOME", &dir)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .spawn()
+            .unwrap();
+        child.stdin.take().unwrap().write_all(format!("int x = 1;\n{end}").as_bytes()).unwrap();
+        assert!(child.wait().unwrap().success(), "{name}");
+        let history = fs::read_to_string(dir.join("sc/history")).unwrap_or_default();
+        fs::remove_dir_all(&dir).unwrap();
+        assert!(history.contains("int x = 1;"), "{name}: {history:?}");
+    }
+}

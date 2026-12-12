@@ -108,15 +108,29 @@ impl Iterator for ReplReader {
                 if !matches!(err, ReadlineError::Eof) {
                     eprintln!("Error: {err}");
                 }
-                if let Some(history) = history_path() {
-                    let _ = editor.save_history(&history);
-                }
+                save_history(&mut editor);
                 // an input the end of the file cut off still runs: the user
                 // wants to read what is wrong with it
                 let unfinished = take_unfinished(&editor);
                 (!unfinished.trim().is_empty()).then_some(unfinished)
             }
         }
+    }
+}
+
+/// `:quit`, an `exit` and an error of the session end the REPL without
+/// another read.
+impl Drop for ReplReader {
+    fn drop(&mut self) {
+        if let Some(editor) = &mut self.editor {
+            save_history(editor);
+        }
+    }
+}
+
+fn save_history(editor: &mut Editor<InputHelper, FileHistory>) {
+    if let Some(history) = history_path() {
+        let _ = editor.save_history(&history);
     }
 }
 
