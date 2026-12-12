@@ -102,7 +102,7 @@ impl Compiler for Local {
 
     fn cell(&mut self, src: &[u8], mode: Mode) -> Result<Answer, CompilerError> {
         let Some(s) = self.session.as_mut() else {
-            return Ok(Answer::bare(CellStatus::Error, "sc: no session\n".into()));
+            return Err(CompilerError::Lost("no session".into()));
         };
         let len = u32::try_from(src.len()).map_err(|_| CompilerError::TooLong)?;
         let raw = s.as_raw();
