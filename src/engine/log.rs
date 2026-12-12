@@ -133,13 +133,16 @@ pub struct Log<C: Compiler> {
     args: Vec<String>,
     pub(super) compiler: C,
     cells: Vec<Entry>,
+    /// The compiler has no session: it ended, and the replay failed. The
+    /// next request replays first.
+    lost: bool,
 }
 
 impl<C: Compiler> Log<C> {
     /// A session of `args` in `compiler`.
     pub fn start(compiler: C, args: Vec<String>) -> Result<Log<C>, LogError> {
         let compiler = open(compiler, &args)?;
-        Ok(Log { args, compiler, cells: vec![] })
+        Ok(Log { args, compiler, cells: vec![], lost: false })
     }
 
     /// Another compiler replays the log. It replaces the one before only
@@ -155,6 +158,7 @@ impl<C: Compiler> Log<C> {
             }
         }
         self.compiler = compiler;
+        self.lost = false;
         Ok(())
     }
 
@@ -175,7 +179,8 @@ impl<C: Compiler> Log<C> {
 
     /// Compiles a cell. [`CellStatus::Lost`]: the cell ended the session (its
     /// diagnostics, or how the compiler ended), which is back as before it,
-    /// or will be at the next request if the replay failed.
+    /// or will be at the next request if the replay failed. If that replay
+    /// fails too, the cell does not compile, and the answer is the same.
     pub fn cell(&mut self, src: &[u8]) -> Result<Answer, LogError> {
         self.compile(src, Mode::So)
     }
@@ -198,6 +203,7 @@ impl<C: Compiler> Log<C> {
     pub fn depth(&mut self, src: &[u8]) -> Result<u32, LogError> {
         match self.compiler.depth(src) {
             Err(CompilerError::Lost(_)) => {
+                self.lost = true;
                 self.restart()?;
                 Ok(self.compiler.depth(src)?)
             }
@@ -206,6 +212,11 @@ impl<C: Compiler> Log<C> {
     }
 
     fn compile(&mut self, src: &[u8], mode: Mode) -> Result<Answer, LogError> {
+        if self.lost {
+            if let Err(e) = self.restart() {
+                return Ok(Answer::bare(CellStatus::Lost, not_restored(&e)));
+            }
+        }
         let mut a = match self.compiler.cell(src, mode) {
             Ok(a) => a,
             Err(e @ CompilerError::Lost(_)) => Answer::bare(CellStatus::Lost, format!("sc: {e}\n")),
@@ -217,8 +228,9 @@ impl<C: Compiler> Log<C> {
             // a replay that fails (interrupted too, or above the limits)
             // leaves the compiler that ended: the next request replays again
             CellStatus::Lost => {
+                self.lost = true;
                 if let Err(e) = self.restart() {
-                    a.diags += &format!("sc: the session was not restored ({e}): the next cell tries again\n");
+                    a.diags += &not_restored(&e);
                 }
             }
         }
@@ -250,4 +262,71 @@ impl<C: Compiler> Log<C> {
 fn open<C: Compiler>(mut compiler: C, args: &[String]) -> Result<C, LogError> {
     compiler.new_session(args)?;
     Ok(compiler)
+}
+
+/// What the student reads when the replay of a lost session fails.
+fn not_restored(e: &LogError) -> String {
+    format!("sc: the session was not restored ({e}): the next cell tries again\n")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::Cell;
+    use std::rc::Rc;
+
+    /// Accepts any cell. Ends at each of the next `ends` cells, and has no
+    /// session after it.
+    struct Fake {
+        ends: Rc<Cell<u32>>,
+        cells: Option<Vec<Vec<u8>>>,
+    }
+
+    impl Compiler for Fake {
+        fn another(&self) -> Result<Fake, CompilerError> {
+            Ok(Fake { ends: self.ends.clone(), cells: None })
+        }
+
+        fn new_session(&mut self, _args: &[String]) -> Result<(), CompilerError> {
+            self.cells = Some(vec![]);
+            Ok(())
+        }
+
+        fn cell(&mut self, src: &[u8], _mode: Mode) -> Result<Answer, CompilerError> {
+            let Some(cells) = &mut self.cells else {
+                return Err(CompilerError::Lost("no session".into()));
+            };
+            if self.ends.get() > 0 {
+                self.ends.set(self.ends.get() - 1);
+                self.cells = None;
+                return Err(CompilerError::Lost("a crash".into()));
+            }
+            cells.push(src.to_vec());
+            Ok(Answer::bare(CellStatus::Ok, String::new()))
+        }
+
+        fn depth(&mut self, _src: &[u8]) -> Result<u32, CompilerError> {
+            Ok(0)
+        }
+    }
+
+    #[test]
+    fn replay_again_after_a_failed_replay() {
+        let ends = Rc::new(Cell::new(0));
+        let mut log = Log::start(Fake { ends: ends.clone(), cells: None }, vec![]).unwrap();
+        assert_eq!(log.cell(b"a").unwrap().status, CellStatus::Ok);
+
+        // the cell and its replay, then the replay of the next cell
+        ends.set(3);
+        for src in [b"b", b"c"] {
+            let a = log.cell(src).unwrap();
+            assert_eq!(a.status, CellStatus::Lost);
+            assert!(a.diags.contains("the next cell tries again"), "{}", a.diags);
+        }
+        assert_eq!(ends.get(), 0);
+
+        assert_eq!(log.cell(b"d").unwrap().status, CellStatus::Ok);
+        assert_eq!(log.compiler.cells, Some(vec![b"a".to_vec(), b"d".to_vec()]));
+        assert_eq!(log.len(), 2);
+    }
 }
