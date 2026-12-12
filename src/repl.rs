@@ -96,6 +96,8 @@ pub fn lang_of(lang: Option<Lang>, file: Option<&Path>) -> Lang {
 /// The source of `file`, which the diagnostics name after it (`#line`).
 pub fn source(file: &Path) -> Result<String> {
     let src = std::fs::read_to_string(file).map_err(|e| format!("{}: {e}", file.display()))?;
+    // clang skips a BOM only at the start of its buffer, where the #line is
+    let src = src.strip_prefix('\u{feff}').unwrap_or(&src);
     let name = file.display().to_string().replace('\\', "\\\\").replace('"', "\\\"");
     Ok(format!("#line 1 \"{name}\"\n{src}"))
 }

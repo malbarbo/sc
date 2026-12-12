@@ -275,3 +275,22 @@ fn history() {
         assert!(history.contains("int x = 1;"), "{name}: {history:?}");
     }
 }
+
+/// A file that starts with a BOM, as some editors on Windows save it, and
+/// whose error stays on its line and column.
+#[test]
+fn bom() {
+    let file = std::env::temp_dir().join(format!("sc-bom-{}.c", std::process::id()));
+    let sc = |args: &[&str], src: &str| {
+        fs::write(&file, src).unwrap();
+        let out = Command::new(env!("CARGO_BIN_EXE_sc")).args(args).arg(&file).stdin(Stdio::null()).output().unwrap();
+        fs::remove_file(&file).unwrap();
+        (out.status.code(), String::from_utf8_lossy(&out.stderr).into_owned())
+    };
+    let ok = "\u{feff}int main(void) { return 0; }\n";
+    assert_eq!(sc(&[], ok), (Some(0), String::new()));
+    assert_eq!(sc(&["check"], ok), (Some(0), String::new()));
+    let (code, err) = sc(&["check"], "\u{feff}int x = y;\n");
+    assert_eq!(code, Some(1));
+    assert!(err.contains(".c:1:9: error:"), "{err}");
+}
