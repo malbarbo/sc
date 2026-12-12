@@ -48,3 +48,49 @@ impl sc::repl::Platform for Native {
         repl_reader::color(io::stderr().is_terminal())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sc::repl::{Enter, Lang, Outcome, Safety};
+
+    fn repl() -> Repl {
+        Repl::new(Native, Lang::C, Safety::On, vec!["sc".into()], true).unwrap()
+    }
+
+    fn enter(r: &mut Repl, src: &str) {
+        assert_eq!(r.enter(src, src.len()), Enter::Run, "{src:?}");
+    }
+
+    /// The input changes after Enter compiled it: the cell that never ran is
+    /// in the way of no later request.
+    #[test]
+    fn input_changed_after_enter() {
+        let mut r = repl();
+        enter(&mut r, "int x = 1;");
+        assert_eq!(r.cell("int x = 2;").unwrap(), Outcome::Ok);
+        assert_eq!(r.cell("if (x != 2) __builtin_trap();").unwrap(), Outcome::Ok);
+
+        // Enter asks again about the new text
+        enter(&mut r, "int y = 1;");
+        enter(&mut r, "double y = 2;");
+        assert_eq!(r.cell("double y = 2;").unwrap(), Outcome::Ok);
+
+        // a cell with an error is not in the log: nothing to undo
+        enter(&mut r, "int z = w;");
+        assert_eq!(r.cell("int z = 3;").unwrap(), Outcome::Ok);
+        assert_eq!(r.names().filter(|n| ["x", "y", "z"].contains(n)).count(), 3);
+    }
+
+    #[test]
+    fn command_after_enter() {
+        let mut r = repl();
+        assert_eq!(r.cell("int x = 1;").unwrap(), Outcome::Ok);
+        enter(&mut r, "int y = 1;");
+        assert!(!r.type_of("y").unwrap());
+        // the cell undone is x's, the last one that ran
+        enter(&mut r, "int y = 1;");
+        assert!(r.undo());
+        assert_eq!(r.names().filter(|n| ["x", "y"].contains(n)).count(), 0);
+    }
+}

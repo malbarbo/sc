@@ -325,6 +325,9 @@ impl<P: Platform> Repl<P> {
 
     /// Writes the type of `expr` without running it: whether it is one.
     pub fn type_of(&mut self, expr: &str) -> Result<bool> {
+        if !self.drop_compiled() {
+            return Ok(false);
+        }
         let t = self.log.type_of(expr.as_bytes())?;
         eprint!("{}", t.diags);
         match t.ty {
@@ -363,6 +366,9 @@ impl<P: Platform> Repl<P> {
         if input.rsplit('\n').next().is_some_and(|l| l.trim().is_empty()) {
             return Enter::Run;
         }
+        if !self.drop_compiled() {
+            return Enter::Run;
+        }
         match self.log.cell_if_whole(input.as_bytes()) {
             Ok(a) if a.status == CellStatus::Incomplete => Enter::Open(0),
             Ok(a) => {
@@ -378,7 +384,13 @@ impl<P: Platform> Repl<P> {
     pub fn cell(&mut self, src: &str) -> Result<Outcome> {
         let a = match self.compiled.take() {
             Some((p, a)) if p == src => a,
-            _ => self.log.cell(src.as_bytes())?,
+            other => {
+                self.compiled = other;
+                if !self.drop_compiled() {
+                    return Ok(Outcome::Error);
+                }
+                self.log.cell(src.as_bytes())?
+            }
         };
         eprint!("{}", a.diags);
         if a.status != CellStatus::Ok {
@@ -397,9 +409,28 @@ impl<P: Platform> Repl<P> {
         Ok(out)
     }
 
+    /// Undoes in the compiler the cell that Enter compiled and that never
+    /// ran, because the input changed after it. Returns `true` if none is
+    /// left, `false` if the undo failed, which is written: the cell stays
+    /// for the next call to undo.
+    fn drop_compiled(&mut self) -> bool {
+        // the log keeps only an accepted cell
+        if self.compiled.as_ref().is_some_and(|(_, a)| a.status == CellStatus::Ok) {
+            if let Err(why) = self.log.undo() {
+                eprint!("{why}");
+                return false;
+            }
+        }
+        self.compiled = None;
+        true
+    }
+
     /// Undoes the last accepted cell in the compiler: its names can be
     /// defined again. What its code did stays done. Whether it did.
     pub fn undo(&mut self) -> bool {
+        if !self.drop_compiled() {
+            return false;
+        }
         let r = self.log.undo();
         if let Err(why) = &r {
             eprint!("{why}");
