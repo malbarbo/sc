@@ -108,10 +108,18 @@ index 892715a6d..fbf759d67 100644
    }
  
 diff --git a/clang/lib/Lex/PPLexerChange.cpp b/clang/lib/Lex/PPLexerChange.cpp
-index b44bf2cd3..97ffa8909 100644
+index b44bf2cd3..656969fc2 100644
 --- a/clang/lib/Lex/PPLexerChange.cpp
 +++ b/clang/lib/Lex/PPLexerChange.cpp
-@@ -531,7 +531,15 @@ bool Preprocessor::HandleEndOfFile(Token &Result, bool isEndOfMacro) {
+@@ -70,6 +70,7 @@ bool Preprocessor::EnterSourceFile(FileID FID, ConstSearchDirIterator CurDir,
+                                    bool IsFirstIncludeOfFile) {
+   assert(!CurTokenLexer && "Cannot #include a file inside a macro!");
+   ++NumEnteredSourceFiles;
++  ReplInputEnds = 0; // the next REPL input, whose end is at the same place
+ 
+   if (MaxIncludeStackDepth < IncludeMacroStack.size())
+     MaxIncludeStackDepth = IncludeMacroStack.size();
+@@ -531,7 +532,15 @@ bool Preprocessor::HandleEndOfFile(Token &Result, bool isEndOfMacro) {
    Result.startToken();
    CurLexer->BufferPtr = EndPos;
  
@@ -188,9 +196,10 @@ index 9b48a45ad..1094c6c9c 100644
      if (Tok.is(tok::r_paren))
        Lex(Tok);
 diff --git a/clang/lib/Parse/Parser.cpp b/clang/lib/Parse/Parser.cpp
+index 5cf7a9fb0..d0e069a06 100644
 --- a/clang/lib/Parse/Parser.cpp
 +++ b/clang/lib/Parse/Parser.cpp
-@@ -679,6 +679,9 @@
+@@ -679,6 +679,9 @@ bool Parser::ParseTopLevelDecl(DeclGroupPtrTy &Result,
  
    case tok::eof:
    case tok::annot_repl_input_end:
