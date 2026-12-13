@@ -275,6 +275,7 @@ public:
   std::function<void()> BeforeEnd; // before the CodeGen ends the cell's module
   std::string *TypeOf = nullptr;   // ScSession::type: the cell's type goes here
   bool OneCell = false;            // no cell comes after (-sc-one-cell): the cell is a program, and its value is not shown
+  std::vector<const VarDecl *> Internals; // the cell's, which emitInternals emits
 
   IncrementalParser(CompilerInstance &Instance, CodeGenerator *CG, llvm::LLVMContext &Ctx)
       : S(Instance.getSema()), CG(CG), Ctx(Ctx) {
@@ -294,6 +295,30 @@ public:
     DiagnosticsEngine &Diags = S.getDiagnostics();
     Diags.Reset(/*soft=*/true);
     Diags.getClient()->clear();
+  }
+
+  // The CodeGen leaves an unused variable with internal linkage for its first
+  // use. When that is in a later cell, the initializer would run there, after
+  // the use and with the values of then.
+  void findInternals(const Decl *D) {
+    if (isa<NamespaceDecl, LinkageSpecDecl, ExportDecl>(D)) {
+      for (const Decl *Inner : cast<DeclContext>(D)->decls())
+        findInternals(Inner);
+      return;
+    }
+    auto *V = dyn_cast<VarDecl>(D);
+    if (!V || V->isInvalidDecl() || !V->getInit() || V->getFormalLinkage() != Linkage::Internal ||
+        V->getType()->isDependentType() || V->isTemplated())
+      return;
+    if (S.getLangOpts().CPlusPlus ? !V->hasConstantInitialization()
+                                  : !V->getInit()->isConstantInitializer(S.getASTContext(), false))
+      Internals.push_back(V);
+  }
+
+  void emitInternals() {
+    for (const VarDecl *V : Internals)
+      CG->GetAddrOfGlobal(GlobalDecl(V), false);
+    Internals.clear();
   }
 
   TranslationUnitDecl *ParseOrWrapTopLevelDecl() {
@@ -357,11 +382,15 @@ public:
         S.UnusedFileScopedDecls.erase(S.UnusedFileScopedDecls.begin(nullptr, true), S.UnusedFileScopedDecls.end());
         S.UndefinedButUsed.clear();
       }
+      if (ADecl && !OneCell)
+        for (Decl *D : ADecl.get())
+          findInternals(D);
       if (ADecl && !Consumer->HandleTopLevelDecl(ADecl.get()))
         break;
     }
 
     if (Diags.hasErrorOccurred()) {
+      Internals.clear();
       Consumer->HandleTranslationUnit(C); // drops the module
       Fail(C.getTranslationUnitDecl());
       return nullptr;
@@ -376,6 +405,7 @@ public:
     LocalInstantiations.perform();
     GlobalInstantiations.perform();
 
+    emitInternals();
     if (BeforeEnd)
       BeforeEnd();
     Consumer->HandleTranslationUnit(C);
