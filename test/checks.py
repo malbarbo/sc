@@ -30,8 +30,9 @@ def one(job):
         inp = f'{prog}.in'
         cmd, stdin = [SC, f'--safety={level}', name], open(inp, 'rb').read() if os.path.exists(inp) else b''
     # the program gets the environment, whose size moves what an unset
-    # value reads at off (optional.cpp): none
-    r = subprocess.run(cmd, cwd=D, input=stdin, capture_output=True, timeout=120, env={'NO_COLOR': '1'})
+    # value reads at off (optional.cpp): none but what test/node/sc-rs reads
+    env = {k: v for k, v in os.environ.items() if k in ('SC_WASM', 'SC_NODE_FLAGS')}
+    r = subprocess.run(cmd, cwd=D, input=stdin, capture_output=True, timeout=120, env={'NO_COLOR': '1', **env})
     out = (r.stdout + r.stderr).decode(errors='replace')
     # how deep a recursion overflows moves with the native stack the host
     # takes (rustc, wasmtime, the profile): NOTES.md §49
