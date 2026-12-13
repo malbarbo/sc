@@ -314,7 +314,8 @@ def main():
     if len(ARGS) > 2:
         # the corpus's IGNORE, in each slice, and JS: the base runs on wasmtime
         base = {k: v for k, v in json.load(open(ARGS[2])).items()
-                if k in summary and k.split('-', 1)[1] not in {*IGNORE, *JS}}
+                if k.split('-', 1)[1] not in {*IGNORE, *JS}}
+        base = {k: v for k, v in base.items() if (k in only if only else k.split('-', 1)[0] in slices)}
         for k in diff(base, summary):
             print('DIFF', k)
             bad.append(k)
