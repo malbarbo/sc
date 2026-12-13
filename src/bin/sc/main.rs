@@ -255,7 +255,7 @@ fn repl(lang: Option<Lang>, safety: Safety, quiet: bool, file: Option<&Path>) ->
         // not run, as a cell's does not
         match repl.cell(&src)? {
             Outcome::Ok => {}
-            Outcome::Error => return Ok(1),
+            Outcome::Refused | Outcome::Error => return Ok(1),
             Outcome::Exit(code) => return Ok(code),
         }
     }

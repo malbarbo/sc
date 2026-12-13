@@ -107,6 +107,10 @@ pub fn source(file: &Path) -> Result<String> {
     Ok(format!("#line 1 \"{name}\"\n{src}"))
 }
 
+/// The exit code of a program that an error stopped, as a shell gives it for
+/// `abort` (128 + SIGABRT).
+const STOPPED: i32 = 134;
+
 /// `sc FILE ARG...`: runs the program, whose `main` sees the file and
 /// `args`. The exit code.
 pub fn run<P: Platform>(platform: P, lang: Option<Lang>, safety: Safety, file: &Path, args: Vec<String>) -> Result<i32> {
@@ -115,12 +119,13 @@ pub fn run<P: Platform>(platform: P, lang: Option<Lang>, safety: Safety, file: &
     let mut repl = Repl::new(platform, lang_of(lang, Some(file)), safety, argv, false)?;
     match repl.cell(&src)? {
         Outcome::Ok => {}
-        Outcome::Error => return Ok(1),
+        Outcome::Refused => return Ok(1),
+        Outcome::Error => return Ok(STOPPED),
         Outcome::Exit(code) => return Ok(repl.exit(code)),
     }
     Ok(match repl.main() {
         Outcome::Ok => repl.exit(0),
-        Outcome::Error => 134,
+        Outcome::Refused | Outcome::Error => STOPPED,
         Outcome::Exit(code) => repl.exit(code),
     })
 }
@@ -258,8 +263,9 @@ fn below(after: &str) -> usize {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Outcome {
     Ok,
-    /// The compiler turned it down, or its code stopped with an error. The
-    /// diagnostics are written.
+    /// The compiler turned it down. The diagnostics are written.
+    Refused,
+    /// Its code stopped with an error, which is written.
     Error,
     /// The code called `exit`.
     Exit(i32),
@@ -394,14 +400,14 @@ impl<P: Platform> Repl<P> {
             other => {
                 self.compiled = other;
                 if !self.drop_compiled() {
-                    return Ok(Outcome::Error);
+                    return Ok(Outcome::Refused);
                 }
                 self.log.cell(src.as_bytes())?
             }
         };
         eprint!("{}", a.diags);
         if a.status != CellStatus::Ok {
-            return Ok(Outcome::Error);
+            return Ok(Outcome::Refused);
         }
         self.loaded += 1;
         let name = format!("cell {}", self.loaded);

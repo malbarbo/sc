@@ -112,7 +112,7 @@ impl<P: Platform> Shell<P> {
         let Some((name, arg)) = split(input) else {
             return Ok(match self.repl.cell(input)? {
                 Outcome::Ok => Status::Ok,
-                Outcome::Error => Status::Error,
+                Outcome::Refused | Outcome::Error => Status::Error,
                 Outcome::Exit(code) => {
                     self.exit_status = Some(code);
                     Status::Quit

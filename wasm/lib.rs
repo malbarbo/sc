@@ -295,7 +295,7 @@ pub unsafe extern "C" fn repl_new(code: *const u8, code_len: usize, config: *con
         let file = if lang == Lang::C { "user.c" } else { "user.cpp" };
         match m.cell(&format!("#line 1 \"{file}\"\n{code}")) {
             Ok(Outcome::Ok) => {}
-            Ok(Outcome::Error) => return std::ptr::null_mut(),
+            Ok(Outcome::Refused | Outcome::Error) => return std::ptr::null_mut(),
             Err(e) => {
                 eprintln!("sc: {e}");
                 return std::ptr::null_mut();
