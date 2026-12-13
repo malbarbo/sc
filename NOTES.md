@@ -5774,3 +5774,22 @@ error stops its code. That holds for `main` and for what runs before it, such
 as a global constructor. Until this change, a trap before `main` gave 1. The
 code of an `exit` stays, and a leak at `strict` turns a 0 into a 1. The REPL
 exits with 1 if the last input failed or if the read of the input failed.
+
+## 81. The memory after a cell that fails
+
+A cell that fails gives its memory back to the next one. Before, `restore` put
+the contents of the heap back but not its end, so each failure took new
+memory. Twelve failing C++ cells that include headers took the `memory.size`
+of `sc.wasm` from 65 MB to 785 MB. It now stays at 65 MB.
+
+When there is no memory for the copy, a cell that fails cannot be undone. The
+session is then lost, and the REPL replays the cells that compiled. A cell that
+compiles is not affected.
+
+## 82. The exit of Node
+
+`process.exit` at the end of the scripts in `test/node` sometimes never ended.
+The main thread waited for a thread of V8 that did not finish
+(`WorkerThreadsTaskRunner::Shutdown`), after the program had written all its
+output. It happened 13 times in 8000 runs on NSolid 24.24, and never in 16000
+runs that set `process.exitCode`.
