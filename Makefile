@@ -362,12 +362,14 @@ test-checks: repl
 	test/checks.py
 
 # before shipping: the batteries of the REPL on the dist sc (lto, "s",
-# panic=abort), against the same bases
-test-dist: dist $(SCLOAD) $(B)/res/base/summary.json $(B)/res/session-base/summary.json sc-deps
-	test/split.py $(B)/cargo/dist/sc $(B)/res/split-dist
-	test/session.py $(B)/cargo/dist/sc $(B)/res/session-dist $(B)/res/session-base/summary.json
-	test/student.py $(B)/cargo/dist/sc
-	test/checks.py $(B)/cargo/dist/sc
+# panic=abort), against the same bases. DIST_SC=<path> gives another sc,
+# already built, as the one in the archive of a release
+DIST_SC := $(B)/cargo/dist/sc
+test-dist: $(if $(filter file,$(origin DIST_SC)),dist) $(SCLOAD) $(B)/res/base/summary.json $(B)/res/session-base/summary.json sc-deps
+	test/split.py $(DIST_SC) $(B)/res/split-dist
+	test/session.py $(DIST_SC) $(B)/res/session-dist $(B)/res/session-base/summary.json
+	test/student.py $(DIST_SC)
+	test/checks.py $(DIST_SC)
 
 # --- tests: the corpus against the uncut engine
 $(B)/res/base/summary.json: $(B)/sc-full.wasm test/corpus.py scripts/flags.py $(CORPUS_SRCS) $(REPL_SRCS) | $(CORPUS) $(SCLOAD) $(SR)/lib/wasm32-wasip1/libc++.so $(RT).a $(SR)/.setjmp $(IGNORELIST) $(SR)/.ctype
