@@ -1,0 +1,37 @@
+diff --git a/clang/lib/AST/Decl.cpp b/clang/lib/AST/Decl.cpp
+index 9e9058ce7..c0a55fdf0 100644
+--- a/clang/lib/AST/Decl.cpp
++++ b/clang/lib/AST/Decl.cpp
+@@ -5881,13 +5881,18 @@ TopLevelStmtDecl *TopLevelStmtDecl::CreateDeserialized(ASTContext &C,
+ }
+ 
+ SourceRange TopLevelStmtDecl::getSourceRange() const {
+-  return SourceRange(getLocation(), Statement->getEndLoc());
++  // There is no statement yet while the parser is inside it
++  return SourceRange(getLocation(),
++                     Statement ? Statement->getEndLoc() : getLocation());
+ }
+ 
+ void TopLevelStmtDecl::setStmt(Stmt *S) {
+   assert(S);
+   Statement = S;
+-  setLocation(Statement->getBeginLoc());
++  // The mangler names what is local to the statement after this location,
++  // also before the statement ends, so the one the parser set stays
++  if (getLocation().isInvalid())
++    setLocation(Statement->getBeginLoc());
+ }
+ 
+ void EmptyDecl::anchor() {}
+diff --git a/clang/lib/Parse/ParseDecl.cpp b/clang/lib/Parse/ParseDecl.cpp
+index 6262e8b20..20b3dc0b6 100644
+--- a/clang/lib/Parse/ParseDecl.cpp
++++ b/clang/lib/Parse/ParseDecl.cpp
+@@ -5797,6 +5797,7 @@ Parser::DeclGroupPtrTy Parser::ParseTopLevelStmtDecl() {
+   ParseScope FnScope(this, Scope::FnScope | Scope::DeclScope |
+                                Scope::CompoundStmtScope);
+   TopLevelStmtDecl *TLSD = Actions.ActOnStartTopLevelStmtDecl(getCurScope());
++  TLSD->setLocation(Tok.getLocation());
+   StmtResult R = ParseStatementOrDeclaration(Stmts, SubStmtCtx);
+   Actions.ActOnFinishTopLevelStmtDecl(TLSD, R.get());
+   if (!R.isUsable())

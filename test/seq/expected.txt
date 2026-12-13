@@ -77,6 +77,21 @@ run exit=0
 repl exit=0
 6 3
 run exit=0
+== seq-lambda
+== c001.cpp ok
+== c002.cpp ok
+== c003.cpp ok
+== c004.cpp ok
+== c005.cpp ok
+== c006.cpp ok
+== c007.cpp ok
+== c008.cpp ok
+repl exit=0
+6
+4
+2
+6
+run exit=0
 == seq-nested-private
 == c001.cpp ok
 == c002.cpp ok
