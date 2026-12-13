@@ -330,12 +330,12 @@ fn highlight(input: &str, t: &Palette) -> String {
     };
     // a command is the first word of the input
     let start = chars.iter().take_while(|c| c.is_whitespace()).count();
-    if split(input).is_some() {
-        let end = start + chars[start..].iter().take_while(|c| !c.is_whitespace()).count();
+    if let Some((name, _)) = split(input) {
+        let end = start + name.chars().count();
         out.extend(&chars[..start]);
         paint(&mut out, t.command, &chars[start..end]);
         // what :type takes is code
-        if chars[start..end].iter().collect::<String>() != ":type" {
+        if name != ":type" {
             out.extend(&chars[end..]);
             return out;
         }
