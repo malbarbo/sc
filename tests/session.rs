@@ -156,6 +156,21 @@ fn memory_after_errors() {
     assert!(!g.over_memory());
 }
 
+/// Without the memory for the copy, a cell that fails loses the session, and
+/// one that compiles does not.
+#[test]
+fn no_memory_for_the_copy() {
+    let mut r = repl(true);
+    // the heap is now larger than the room that its copy left
+    assert_eq!(r.cell(b"#include <map>").unwrap().status, CellStatus::Ok);
+    r.limit(Limits { timeout: None, memory: Some(0) });
+    let a = r.cell(b"int x = nope;").unwrap();
+    assert_eq!(a.status, CellStatus::Lost);
+    assert!(a.diags.contains("use of undeclared identifier 'nope'"), "{a:?}");
+    r.limit(Limits::default());
+    assert_eq!(r.cell(b"std::map<int, int> m;").unwrap().status, CellStatus::Ok);
+}
+
 /// Enter in the REPL: a cell whose first error is at its end stops short and
 /// leaves nothing; the depth comes from the lexer.
 #[test]
