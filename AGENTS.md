@@ -52,8 +52,8 @@ The cuts keep the code of every warning. `make learn` runs the corpus with
 
 A change to the engine or the cuts is done when the quick tests (`make
 test-proto`, `test-checks` and `test-student`) and the tests that cover the
-change pass on your machine. `ONLY` and `SHARD` run a part of a long battery.
-A change to `src/` is done when `make check` and `make test-proto` pass. The
+change pass on your machine. The scripts of the long batteries run a part of
+them with `ONLY`, as in `ONLY=<name> test/session.py`. A change to `src/` is done when `make check` and `make test-proto` pass. The
 long batteries run in the CI (`.github/workflows/engine.yaml`) after each push
 to `main` that changes the code or the tests, and take about an hour. Look at
 that run after a push, and fix a failure in another commit. For an intended
