@@ -368,11 +368,12 @@ test-checks: repl
 # before shipping: the batteries of the REPL on the dist sc (lto, "s",
 # panic=abort), against the same bases. DIST_SC=<path> gives another sc,
 # already built, as the one in the archive of a release
-DIST_SC := $(B)/cargo/dist/sc
+DIST_SC ?= $(B)/cargo/dist/sc
+$(B)/cargo/dist/sc: dist ;
 TEST_DIST := $(addprefix test-dist-,split session student checks)
 .PHONY: $(TEST_DIST)
 test-dist: $(TEST_DIST)
-$(TEST_DIST): $(if $(filter file,$(origin DIST_SC)),dist) $(SCLOAD) sc-deps
+$(TEST_DIST): $(DIST_SC) $(SCLOAD) sc-deps
 test-dist-split: $(B)/res/base/summary.json
 	test/split.py $(DIST_SC) $(B)/res/split-dist
 test-dist-session: $(SESSION_BASE)/summary.json
