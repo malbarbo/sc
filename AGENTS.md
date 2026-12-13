@@ -69,6 +69,10 @@ change is more than one, and it becomes more than one commit.
   `scripts/` and `test/`, never the copies in `build/`. The one exception is
   `build/src`, which is the LLVM pin with `llvm/*.patch` applied. When you
   change it there, regenerate the patch with `git diff` in `build/src`.
+- `make` does not see a change to the pin or to `llvm/*.patch`. It builds the
+  engine on the old LLVM and says nothing. Run `scripts/nix-llvm.sh` after
+  such a change, and `git add -N` a new patch first, because the flake
+  reads only the files that git knows.
 - Prefer a cut in `cuts/` to a patch in `llvm/`. A cut does not conflict
   when LLVM is rebased. Patch only where the saving is worth it.
 - `engine/sc_inv.cpp` sets by hand the defaults that the option parser of

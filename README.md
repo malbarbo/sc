@@ -214,7 +214,8 @@ scload -L build/sysroot/lib/wasm32-wasip1 in1.so in2.so ...   # then main, if an
 Needs cmake, ninja, a native clang and lld, `wasm-opt` (binaryen),
 `wasm-tools`, `wasmtime`, `llvm-cxxfilt`, `mksquashfs` (squashfs-tools,
 for the pack in `sc.wasm`) and, for `sc` and the loader,
-cargo and libclang (bindgen).
+cargo and libclang (bindgen). `rust-toolchain.toml` has the version of
+Rust, which rustup installs.
 
 ```sh
 make             # build/sc.wasm; the first run builds LLVM twice (~1 h)
@@ -238,6 +239,21 @@ make test-split-node-rs # and with sc.wasm's loader on Node (test/node/scload-rs
 The first `make` fetches wasi-sdk 29, the LLVM pin with the patches, and the
 corpus (c-testsuite and gcc's torture tests). It then builds LLVM natively for
 tablegen and wasm-ld, and cross-builds it for wasm.
+
+On x86_64 Linux, Nix can give the tools and the LLVM in the versions that
+`flake.lock` pins. It needs flakes enabled and the sandbox on. Rust still comes
+from rustup, which the shell has:
+
+```sh
+scripts/nix-llvm.sh  # wasi-sdk and the two LLVMs, in build/
+nix develop          # a shell with the tools
+make repl
+```
+
+`scripts/nix-llvm.sh` stops if `build/` already has an LLVM that `make` built.
+It passes its arguments to `nix build`, so another machine can compile the LLVM
+(`--max-jobs 0 --builders ...`). Run it again after a change to the pin or to
+`llvm/`. `NOTES.md` §79 says what is reproducible.
 
 ## Cuts
 

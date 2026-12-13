@@ -5728,3 +5728,27 @@ with qualifiers, a `goto` from one cell to another, an array of variable
 length at the top, or a `static` or `return` outside a function. Another 6
 compile and print something else. One of them is new, and calls `longjmp` to
 a `setjmp` of an earlier cell, which is undefined behaviour.
+
+## 79. The LLVM from a Nix flake
+
+`flake.nix` and `nix/llvm.nix` build the LLVM of `build/` with the tools of
+`flake.lock`, and `scripts/nix-llvm.sh` copies it there. The commit, the
+options and the rules are the text of the Makefile, so they are written once.
+
+Two builds of the native tools and of the wasm libraries on one machine gave
+the same bytes. The first try had two different files, which CMake's checks of
+the compiler leave with the name of a temporary directory in them, and the
+recipe deletes them. An install in a new clone with a clean environment, and
+`make repl` after it, also worked. Every battery passes on this LLVM.
+
+What this does not cover:
+
+- `sc.wasm` depends on the folder of the repository. Between two folders its
+  size changed by 4 bytes, because the asserts of libcxxabi and the panics of
+  Rust hold absolute paths, of the repository and of `~/.cargo`.
+- It works only on x86_64 Linux with Nix's sandbox on.
+- There is no binary cache, so each machine compiles the LLVM once, or asks
+  another one to do it.
+- A machine that never had this repository was not tested. The new clone used
+  the Nix and the Rust of a machine that has it.
+- The CI does not use the flake.
