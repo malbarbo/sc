@@ -64,6 +64,7 @@ STMT = 'an expression at the top is a statement in a cell'
 DIR = 'the session runs in the source\'s directory, which has what "../" names; the corpus maps only the source'
 TMP = 'the corpus runs the engine without /tmp, which #pragma clang module build writes to; sc gives sc.wasm the host\'s files'
 TU = 'a check at the end of the translation unit, which a session does not reach'
+INIT = 'a cell runs the initializer of a variable in C, which a whole source takes only if it is constant'
 LD = 'wasm-ld fails on the shared object, outside the session too'
 G = 'gcc-ts_gcc_testsuite_gcc.c-torture_'
 C = 'src_clang_test_'
@@ -83,6 +84,8 @@ KNOWN = {f'ses-{k}': v for k, v in {
     C + 'CodeGenCXX_cxx20-module-part-1a': MODULE, C + 'CodeGenCXX_cxx20-module-part-1b': MODULE,
     C + 'CodeGenCXX_module-extern-C': MODULE, C + 'CodeGenCXX_module-intializer-pmf': MODULE,
     **{C + f'CXX_module_module.unit_p7_t{i}': MODULE for i in range(1, 6)},
+    G + 'compile_20001116-1': INIT, C + 'Sema_static-init': INIT, C + 'Sema_switch-1': INIT,
+    C + 'Sema_warn-unreachable-file-scope': INIT, C + 'Frontend_highlight-text': INIT,
     C + 'AST_cc-modifier': LD + ': "duplicate symbol name" for an asm operand "X"(f); in the session a fatal error, which exits',
     C + 'CodeGenCXX_wasm-reftypes-mangle': 'the guess between a statement and a declaration at the top takes'
                                           ' `void (*__funcref f)();` for a statement',

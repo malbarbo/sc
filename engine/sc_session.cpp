@@ -297,6 +297,14 @@ public:
     Diags.getClient()->clear();
   }
 
+  // A program keeps C's rule for the variables outside functions, which the
+  // parser of cells does not check (llvm/incremental-c-init.patch)
+  void checkConstantInitializer(const Decl *D) {
+    auto *V = dyn_cast<VarDecl>(D);
+    if (V && !V->isInvalidDecl() && V->isFileVarDecl() && V->getInit() && !V->isConstexpr() && !V->getTLSKind())
+      S.CheckForConstantInitializer(const_cast<Expr *>(V->getInit()));
+  }
+
   // The CodeGen leaves an unused variable with internal linkage for its first
   // use. When that is in a later cell, the initializer would run there, after
   // the use and with the values of then.
@@ -382,9 +390,13 @@ public:
         S.UnusedFileScopedDecls.erase(S.UnusedFileScopedDecls.begin(nullptr, true), S.UnusedFileScopedDecls.end());
         S.UndefinedButUsed.clear();
       }
-      if (ADecl && !OneCell)
-        for (Decl *D : ADecl.get())
-          findInternals(D);
+      if (ADecl)
+        for (Decl *D : ADecl.get()) {
+          if (!OneCell)
+            findInternals(D);
+          else if (!S.getLangOpts().CPlusPlus)
+            checkConstantInitializer(D);
+        }
       if (ADecl && !Consumer->HandleTopLevelDecl(ADecl.get()))
         break;
     }

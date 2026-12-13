@@ -1,0 +1,52 @@
+diff --git a/clang/lib/CodeGen/CodeGenModule.cpp b/clang/lib/CodeGen/CodeGenModule.cpp
+index 313a364e8..8d97b3539 100644
+--- a/clang/lib/CodeGen/CodeGenModule.cpp
++++ b/clang/lib/CodeGen/CodeGenModule.cpp
+@@ -4773,8 +4773,8 @@ void CodeGenModule::EmitGlobal(GlobalDecl GD) {
+ 
+   // If we're deferring emission of a C++ variable with an
+   // initializer, remember the order in which it appeared in the file.
+-  if (getLangOpts().CPlusPlus && isa<VarDecl>(Global) &&
+-      cast<VarDecl>(Global)->hasInit()) {
++  if ((getLangOpts().CPlusPlus || getLangOpts().IncrementalExtensions) &&
++      isa<VarDecl>(Global) && cast<VarDecl>(Global)->hasInit()) {
+     DelayedCXXInitPosition[Global] = CXXGlobalInits.size();
+     CXXGlobalInits.push_back(nullptr);
+   }
+@@ -6477,7 +6477,7 @@ void CodeGenModule::EmitGlobalVarDefinition(const VarDecl *D,
+       if (D->getType()->isReferenceType())
+         T = D->getType();
+ 
+-      if (getLangOpts().CPlusPlus) {
++      if (getLangOpts().CPlusPlus || getLangOpts().IncrementalExtensions) {
+         Init = EmitNullConstant(T);
+         if (!IsDefinitionAvailableExternally)
+           NeedsGlobalCtor = true;
+@@ -6495,7 +6495,8 @@ void CodeGenModule::EmitGlobalVarDefinition(const VarDecl *D,
+       // We don't need an initializer, so remove the entry for the delayed
+       // initializer position (just in case this entry was delayed) if we
+       // also don't need to register a destructor.
+-      if (getLangOpts().CPlusPlus && !NeedsGlobalDtor)
++      if ((getLangOpts().CPlusPlus || getLangOpts().IncrementalExtensions) &&
++          !NeedsGlobalDtor)
+         DelayedCXXInitPosition.erase(D);
+ 
+ #ifndef NDEBUG
+diff --git a/clang/lib/Sema/SemaDecl.cpp b/clang/lib/Sema/SemaDecl.cpp
+index d2a19b7ec..976a13284 100644
+--- a/clang/lib/Sema/SemaDecl.cpp
++++ b/clang/lib/Sema/SemaDecl.cpp
+@@ -14434,9 +14434,11 @@ void Sema::AddInitializerToDecl(Decl *RealDecl, Expr *Init, bool DirectInit) {
+       VDecl->setStorageClass(SC_Extern);
+ 
+     // C99 6.7.8p4. All file scoped initializers need to be constant.
+-    // Avoid duplicate diagnostics for constexpr variables.
++    // Avoid duplicate diagnostics for constexpr variables. An incremental
++    // input runs the initializer where it is, as it runs a statement.
+     if (!getLangOpts().CPlusPlus && !VDecl->isInvalidDecl() &&
+-        !VDecl->isConstexpr())
++        !VDecl->isConstexpr() &&
++        (!getLangOpts().IncrementalExtensions || VDecl->getTLSKind()))
+       CheckForConstantInitializer(Init);
+   }
+ 

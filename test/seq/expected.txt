@@ -77,6 +77,21 @@ run exit=0
 repl exit=0
 6 3
 run exit=0
+== seq-init
+== c001.c ok
+== c002.c ok
+== c003.c ok
+== c004.c ok
+== c005.c ok
+== c006.c ok
+== c007.c error
+cell_7:1:23: error: initializer element is not a compile-time constant
+    1 | _Thread_local int t = n;
+      |                       ^
+== c008.c ok
+repl exit=0
+10 3 4 6
+run exit=0
 == seq-lambda
 == c001.cpp ok
 == c002.cpp ok
