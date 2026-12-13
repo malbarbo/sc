@@ -217,9 +217,26 @@ impl<C: Compiler> Log<C> {
                 return Ok(Answer::bare(CellStatus::Lost, not_restored(&e)));
             }
         }
-        let mut a = match self.compiler.cell(src, mode) {
-            Ok(a) => a,
-            Err(e @ CompilerError::Lost(_)) => Answer::bare(CellStatus::Lost, format!("sc: {e}\n")),
+        let (mut a, ended) = self.ask(src, mode)?;
+        // the compiler had no memory for the copy: the replay left one that
+        // takes less, where the cell may have its own answer
+        if a.status == CellStatus::Lost && !ended && !self.lost {
+            a = self.ask(src, mode)?.0;
+        }
+        // the cell is in the log: on an error, the compiler stays, and its
+        // next reply above the limit loses it
+        if self.compiler.over_memory() {
+            let _ = self.restart();
+        }
+        Ok(a)
+    }
+
+    /// The compiler's answer to a cell, with the log and the session as it
+    /// leaves them, and `true` if the compiler ended, `false` otherwise.
+    fn ask(&mut self, src: &[u8], mode: Mode) -> Result<(Answer, bool), LogError> {
+        let (mut a, ended) = match self.compiler.cell(src, mode) {
+            Ok(a) => (a, false),
+            Err(e @ CompilerError::Lost(_)) => (Answer::bare(CellStatus::Lost, format!("sc: {e}\n")), true),
             Err(e) => return Err(e.into()),
         };
         match a.status {
@@ -234,12 +251,7 @@ impl<C: Compiler> Log<C> {
                 }
             }
         }
-        // the cell is in the log: on an error, the compiler stays, and its
-        // next reply above the limit loses it
-        if self.compiler.over_memory() {
-            let _ = self.restart();
-        }
-        Ok(a)
+        Ok((a, ended))
     }
 
     /// Undoes the last accepted cell. An `Err` says why not, for the
@@ -276,15 +288,17 @@ mod tests {
     use std::rc::Rc;
 
     /// Accepts any cell. Ends at each of the next `ends` cells, and has no
-    /// session after it.
+    /// session after it. Says that each of the next `full` cells loses it.
+    #[derive(Default)]
     struct Fake {
         ends: Rc<Cell<u32>>,
+        full: Rc<Cell<u32>>,
         cells: Option<Vec<Vec<u8>>>,
     }
 
     impl Compiler for Fake {
         fn another(&self) -> Result<Fake, CompilerError> {
-            Ok(Fake { ends: self.ends.clone(), cells: None })
+            Ok(Fake { ends: self.ends.clone(), full: self.full.clone(), cells: None })
         }
 
         fn new_session(&mut self, _args: &[String]) -> Result<(), CompilerError> {
@@ -292,7 +306,7 @@ mod tests {
             Ok(())
         }
 
-        fn cell(&mut self, src: &[u8], _mode: Mode) -> Result<Answer, CompilerError> {
+        fn cell(&mut self, src: &[u8], mode: Mode) -> Result<Answer, CompilerError> {
             let Some(cells) = &mut self.cells else {
                 return Err(CompilerError::Lost("no session".into()));
             };
@@ -300,6 +314,10 @@ mod tests {
                 self.ends.set(self.ends.get() - 1);
                 self.cells = None;
                 return Err(CompilerError::Lost("a crash".into()));
+            }
+            if mode != Mode::Replay && self.full.get() > 0 {
+                self.full.set(self.full.get() - 1);
+                return Ok(Answer::bare(CellStatus::Lost, String::new()));
             }
             cells.push(src.to_vec());
             Ok(Answer::bare(CellStatus::Ok, String::new()))
@@ -313,7 +331,7 @@ mod tests {
     #[test]
     fn replay_again_after_a_failed_replay() {
         let ends = Rc::new(Cell::new(0));
-        let mut log = Log::start(Fake { ends: ends.clone(), cells: None }, vec![]).unwrap();
+        let mut log = Log::start(Fake { ends: ends.clone(), ..Fake::default() }, vec![]).unwrap();
         assert_eq!(log.cell(b"a").unwrap().status, CellStatus::Ok);
 
         // the cell and its replay, then the replay of the next cell
@@ -328,5 +346,14 @@ mod tests {
         assert_eq!(log.cell(b"d").unwrap().status, CellStatus::Ok);
         assert_eq!(log.compiler.cells, Some(vec![b"a".to_vec(), b"d".to_vec()]));
         assert_eq!(log.len(), 2);
+    }
+    #[test]
+    fn ask_once_more_after_a_lost_answer() {
+        let full = Rc::new(Cell::new(1));
+        let mut log = Log::start(Fake { full: full.clone(), ..Fake::default() }, vec![]).unwrap();
+        assert_eq!(log.cell(b"a").unwrap().status, CellStatus::Ok);
+        full.set(2);
+        assert_eq!(log.cell(b"b").unwrap().status, CellStatus::Lost);
+        assert_eq!(log.compiler.cells, Some(vec![b"a".to_vec()]));
     }
 }
