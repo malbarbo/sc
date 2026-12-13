@@ -130,9 +130,9 @@ over the sources, because the list of `crash-` comes from the base, and each
 part has its own.
 
 `make` passes `SHARD` from the environment to the rule of the base and to the
-battery. On the developer's machine the base of a part stays in `build/res`, and
-a whole run after it would compare only a quarter of the names. So `session.py`
-also fails on a result that the base does not have.
+battery. The base of a part has a folder of its own in `build/res`, because a
+whole run over it would compare only a quarter of the names. `session.py` also
+fails on a result that the base does not have.
 
 ## 5. When it runs
 

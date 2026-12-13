@@ -260,18 +260,22 @@ test-stmts: $(B)/sc $(SCLOAD) $(B)/res/base/summary.json
 	test/stmts.py $(B)/sc
 
 # the slices of the session (docs/plan-repl.md phase 3, §6): ses-, seq-, crash-,
-# mem-; on the uncut engine they are the base of the cut one's
-$(B)/res/session-base/summary.json: $(B)/sc-full.cwasm $(B)/sc test/session.py scripts/flags.py $(CORPUS_SRCS) $(SEQ_SRCS) | $(SCLOAD) $(B)/res/base/summary.json
+# mem-; on the uncut engine they are the base of the cut one's. The base of a
+# part (SHARD=<k>/<n>) has a folder of its own
+PART := $(if $(SHARD),-$(subst /,-,$(SHARD)))
+SESSION_BASE := $(B)/res/session-base$(PART)
+SESSION_WEV_BASE := $(B)/res/session-wev-base$(PART)
+$(SESSION_BASE)/summary.json: $(B)/sc-full.cwasm $(B)/sc test/session.py scripts/flags.py $(CORPUS_SRCS) $(SEQ_SRCS) | $(SCLOAD) $(B)/res/base/summary.json
 	SC_CWASM=$(CURDIR)/$< test/session.py $(B)/sc $(@D)
 
-$(B)/res/session-wev-base/summary.json: $(B)/sc-full.cwasm $(B)/sc test/session.py scripts/flags.py $(CORPUS_SRCS) $(SEQ_SRCS) | $(SCLOAD) $(B)/res/wev-base/summary.json $(B)/res/base/summary.json
+$(SESSION_WEV_BASE)/summary.json: $(B)/sc-full.cwasm $(B)/sc test/session.py scripts/flags.py $(CORPUS_SRCS) $(SEQ_SRCS) | $(SCLOAD) $(B)/res/wev-base/summary.json $(B)/res/base/summary.json
 	SC_CWASM=$(CURDIR)/$< WFLAGS=-Weverything SLICES=ses,seq,crash test/session.py $(B)/sc $(@D)
 
-test-session: $(B)/sc $(SCLOAD) $(B)/res/session-base/summary.json
-	test/session.py $(B)/sc $(B)/res/session $(B)/res/session-base/summary.json
+test-session: $(B)/sc $(SCLOAD) $(SESSION_BASE)/summary.json
+	test/session.py $(B)/sc $(B)/res/session $(SESSION_BASE)/summary.json
 
-test-session-warn: $(B)/sc $(SCLOAD) $(B)/res/session-wev-base/summary.json
-	WFLAGS=-Weverything SLICES=ses,seq,crash test/session.py $(B)/sc $(B)/res/session-wev $(B)/res/session-wev-base/summary.json
+test-session-warn: $(B)/sc $(SCLOAD) $(SESSION_WEV_BASE)/summary.json
+	WFLAGS=-Weverything SLICES=ses,seq,crash test/session.py $(B)/sc $(B)/res/session-wev $(SESSION_WEV_BASE)/summary.json
 
 # the REPL's side and the session's API (tests/session.rs), after changing them
 test-proto: $(SC_REPL) $(SCLOAD)
@@ -365,9 +369,9 @@ test-checks: repl
 # panic=abort), against the same bases. DIST_SC=<path> gives another sc,
 # already built, as the one in the archive of a release
 DIST_SC := $(B)/cargo/dist/sc
-test-dist: $(if $(filter file,$(origin DIST_SC)),dist) $(SCLOAD) $(B)/res/base/summary.json $(B)/res/session-base/summary.json sc-deps
+test-dist: $(if $(filter file,$(origin DIST_SC)),dist) $(SCLOAD) $(B)/res/base/summary.json $(SESSION_BASE)/summary.json sc-deps
 	test/split.py $(DIST_SC) $(B)/res/split-dist
-	test/session.py $(DIST_SC) $(B)/res/session-dist $(B)/res/session-base/summary.json
+	test/session.py $(DIST_SC) $(B)/res/session-dist $(SESSION_BASE)/summary.json
 	test/student.py $(DIST_SC)
 	test/checks.py $(DIST_SC)
 
