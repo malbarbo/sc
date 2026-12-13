@@ -2887,7 +2887,12 @@ patch (`build/native`) against the engine with it, in `on`:
   the same bytes;
 - `cxx/c1_basics.cpp` gains 4 bytes.
 
-The pattern's `memset` only changes the byte.
+The pattern's `memset` only changes the byte. The exception is an aggregate
+of more than 32 bytes that has both pointers and integers. Its pattern is no
+longer one repeated byte, so clang copies it from a constant with `memcpy`.
+An array of 8 structs with an `int` and a pointer makes an object of 669
+bytes, against 479 with two `int`s. Up to 32 bytes clang uses the `memcpy`
+for both.
 
 **The tests.** `make test`, `test-warn`, `test-native`, `test-split` and
 `test-student` gave 0 differences. `test/checks` gained `uninit-count.c`, the
