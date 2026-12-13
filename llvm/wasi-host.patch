@@ -687,7 +687,7 @@ index 1c0a29787..7430b5c45 100644
    if (ioctl(FileID, TIOCGWINSZ, &ws) == 0)
      Columns = ws.ws_col;
 diff --git a/llvm/lib/Support/Unix/Program.inc b/llvm/lib/Support/Unix/Program.inc
-index 489ca03b3..06a24e5f5 100644
+index 489ca03b3..0444db1da 100644
 --- a/llvm/lib/Support/Unix/Program.inc
 +++ b/llvm/lib/Support/Unix/Program.inc
 @@ -27,9 +27,11 @@
@@ -781,17 +781,21 @@ index 489ca03b3..06a24e5f5 100644
  using ::wait4;
  #endif
  
-@@ -382,6 +397,9 @@ ProcessInfo llvm::sys::Wait(const ProcessInfo &PI,
+@@ -382,6 +397,13 @@ ProcessInfo llvm::sys::Wait(const ProcessInfo &PI,
                              std::string *ErrMsg,
                              std::optional<ProcessStatistics> *ProcStat,
                              bool Polling) {
 +#if defined(__wasi__)
-+  assert(false && "Unsupported");
++  if (ErrMsg)
++    *ErrMsg = "WASI does not support spawning subprocesses";
++  ProcessInfo WaitResult;
++  WaitResult.ReturnCode = -1;
++  return WaitResult;
 +#else
    struct sigaction Act, Old;
    assert(PI.Pid && "invalid pid to wait on, process not started?");
  
-@@ -499,6 +517,7 @@ ProcessInfo llvm::sys::Wait(const ProcessInfo &PI,
+@@ -499,6 +521,7 @@ ProcessInfo llvm::sys::Wait(const ProcessInfo &PI,
      WaitResult.ReturnCode = -2;
    }
    return WaitResult;
