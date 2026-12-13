@@ -40,4 +40,5 @@ const inst = new WebAssembly.Instance(new WebAssembly.Module(fs.readFileSync(WAS
 api.bind(inst);
 // sc.wasm exports _start too (the one-shot engine), which initialize refuses
 wasi.initialize({ exports: { memory: inst.exports.memory, _initialize: inst.exports._initialize } });
-process.exit(inst.exports.sc_scload());
+// not process.exit: its wait for the threads of V8 sometimes never ends
+process.exitCode = inst.exports.sc_scload();

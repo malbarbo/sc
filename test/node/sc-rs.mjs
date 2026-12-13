@@ -33,4 +33,5 @@ const p = x.malloc(cwd.length);
 new Uint8Array(x.memory.buffer).set(cwd, p);
 x.chdir(p);
 x.free(p);
-process.exit(x.sc_cli());
+// not process.exit: its wait for the threads of V8 sometimes never ends
+process.exitCode = x.sc_cli();

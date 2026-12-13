@@ -73,4 +73,5 @@ try {
     code = 134;
   }
 }
-process.exit(code);
+// not process.exit: its wait for the threads of V8 sometimes never ends
+process.exitCode = code;
