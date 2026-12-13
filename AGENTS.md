@@ -50,12 +50,17 @@ make test-dist   # before shipping: test-split, test-session, test-student, test
 The cuts keep the code of every warning. `make learn` runs the corpus with
 `-Weverything` (`NOTES.md` §13).
 
-A change to the engine or the cuts is done when `make test` reports no
-difference, and `make test-session` none for the session of `sc.wasm`. For
-an intended change in behaviour, add the file to `IGNORE` in
-`test/corpuslib.py` with the reason. A change to `src/` is done when `make
-check` and `make test-proto` pass. Do not leave test files in the root of
-the repository.
+A change to the engine or the cuts is done when the quick tests (`make
+test-proto`, `test-checks` and `test-student`) and the tests that cover the
+change pass on your machine. `ONLY` and `SHARD` run a part of a long battery.
+A change to `src/` is done when `make check` and `make test-proto` pass. The
+long batteries run in the CI (`.github/workflows/engine.yaml`) after each push
+to `main` that changes the code or the tests, and take about an hour. Look at
+that run after a push, and fix a failure in another commit. For an intended
+change in behaviour, add the file to `IGNORE` in `test/corpuslib.py` with the
+reason. After a change to `cuts/` or to the pin, run `engine.yaml` by hand with
+the input `warn`, which adds `test-warn` and `test-session-warn`. Do not leave
+test files in the root of the repository.
 
 ## Scope
 
@@ -78,9 +83,10 @@ change is more than one, and it becomes more than one commit.
   when LLVM is rebased. Patch only where the saving is worth it.
 - `engine/sc_inv.cpp` sets by hand the defaults that the option parser of
   clang would set. `make checkinv` must print SAME.
-- The release (`.github/workflows/release.yaml`) builds `sc.wasm` once, on
-  the LLVM that `.github/workflows/llvm.yaml` keeps in a cache, and each
-  target compiles `sc` around it. A change to the pin or to `llvm/` costs a
+- The release (`.github/workflows/release.yaml`) calls `engine.yaml`, which
+  builds `sc.wasm` on the LLVM that `.github/workflows/llvm.yaml` keeps in a
+  cache and runs every battery. Each target compiles `sc` around that
+  `sc.wasm`, and `make test-dist` runs on the x86_64 Linux archive. A change to the pin or to `llvm/` costs a
   new LLVM build in the CI, about 1h20.
 - Colour is decided in `src/bin/sc/repl_reader.rs`, and nowhere else. A
   non-empty `NO_COLOR` keeps the escape codes out, as
