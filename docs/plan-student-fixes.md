@@ -1,7 +1,7 @@
 # Plan: eight fixes to what the student sees
 
-Status: reviewed on 2026-12-13 by three reviewers, who put their corrections
-in the text. It waits for the user's approval.
+Status: approved on 2026-12-13, after three reviewers put their corrections
+in the text.
 
 Findings 11, 12, 13, 14, 16, 19, 20 and 21 of the review of 2026-11-07. They
 are one batch because a student can meet most of them, and because two of
@@ -250,5 +250,4 @@ battery that finds it, with the two `nullptr` files of 6. No cell of
 
 1. The encoding. Decided: refuse the file and say that it must be in UTF-8
    (section 1).
-2. The exit code 134 for a trap in the load, which changes what a script
-   that reads the code sees. Nothing in the repository reads the 1.
+2. The exit code of a trap in the load. Decided: 134, as in `main`.
