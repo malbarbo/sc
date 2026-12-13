@@ -264,7 +264,7 @@ test-stmts: $(B)/sc $(SCLOAD) $(B)/res/base/summary.json
 $(B)/res/session-base/summary.json: $(B)/sc-full.cwasm $(B)/sc test/session.py scripts/flags.py $(CORPUS_SRCS) $(SEQ_SRCS) | $(SCLOAD) $(B)/res/base/summary.json
 	SC_CWASM=$(CURDIR)/$< test/session.py $(B)/sc $(@D)
 
-$(B)/res/session-wev-base/summary.json: $(B)/sc-full.cwasm $(B)/sc test/session.py scripts/flags.py $(CORPUS_SRCS) $(SEQ_SRCS) | $(SCLOAD) $(B)/res/wev-base/summary.json
+$(B)/res/session-wev-base/summary.json: $(B)/sc-full.cwasm $(B)/sc test/session.py scripts/flags.py $(CORPUS_SRCS) $(SEQ_SRCS) | $(SCLOAD) $(B)/res/wev-base/summary.json $(B)/res/base/summary.json
 	SC_CWASM=$(CURDIR)/$< WFLAGS=-Weverything SLICES=ses,seq,crash test/session.py $(B)/sc $(@D)
 
 test-session: $(B)/sc $(SCLOAD) $(B)/res/session-base/summary.json
