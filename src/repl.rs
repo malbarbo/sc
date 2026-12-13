@@ -107,25 +107,21 @@ pub fn source(file: &Path) -> Result<String> {
     Ok(format!("#line 1 \"{name}\"\n{src}"))
 }
 
-/// The exit code of a program that an error stopped, as a shell gives it for
-/// `abort` (128 + SIGABRT).
-const STOPPED: i32 = 134;
-
 /// `sc FILE ARG...`: runs the program, whose `main` sees the file and
 /// `args`. The exit code.
 pub fn run<P: Platform>(platform: P, lang: Option<Lang>, safety: Safety, file: &Path, args: Vec<String>) -> Result<i32> {
     let src = source(file)?;
     let argv = std::iter::once(file.display().to_string()).chain(args).collect();
     let mut repl = Repl::new(platform, lang_of(lang, Some(file)), safety, argv, false)?;
-    match repl.cell(&src)? {
-        Outcome::Ok => {}
-        Outcome::Refused => return Ok(1),
-        Outcome::Error => return Ok(STOPPED),
-        Outcome::Exit(code) => return Ok(repl.exit(code)),
-    }
-    Ok(match repl.main() {
+    let outcome = match repl.cell(&src)? {
+        Outcome::Ok => repl.main(),
+        stopped => stopped,
+    };
+    Ok(match outcome {
         Outcome::Ok => repl.exit(0),
-        Outcome::Refused | Outcome::Error => STOPPED,
+        Outcome::Refused => 1,
+        // as a shell gives it for `abort` (128 + SIGABRT)
+        Outcome::Error => 134,
         Outcome::Exit(code) => repl.exit(code),
     })
 }
