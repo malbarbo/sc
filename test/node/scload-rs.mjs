@@ -33,6 +33,8 @@ if (first === null) {
   process.exit(2);
 }
 
+// V8 keeps 10 frames of a stack by default, and a trap shows them all
+Error.stackTraceLimit = 1000;
 const api = wasmApi(() => new WASI({ version: 'preview1', args: [first, ...args], env: process.env, preopens }));
 // sc.wasm reads the modules from the files: it sees the whole file system
 const wasi = new WASI({ version: 'preview1', args: ['scload', ...loader], env: {}, preopens: { '/': '/' } });

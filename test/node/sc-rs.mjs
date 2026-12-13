@@ -20,6 +20,8 @@ const file = args.findIndex((a, i) => !a.startsWith('-') && !['-x', '--safety'].
 const argv = file < 0 ? ['sc'] : args.slice(file);
 
 // the program sees the current directory as ".", as sc gives it
+// V8 keeps 10 frames of a stack by default, and a trap shows them all
+Error.stackTraceLimit = 1000;
 const api = wasmApi(() => new WASI({ version: 'preview1', args: argv, env: process.env, preopens: { '.': '.' } }));
 // sc.wasm reads the file: it sees the whole file system, from the directory
 const wasi = new WASI({ version: 'preview1', args: ['sc', ...args], env: {}, preopens: { '/': '/' } });
