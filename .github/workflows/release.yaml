@@ -19,6 +19,8 @@ jobs:
   # sc-deps, what build.rs embeds, and the batteries that its sc.wasm passed
   engine:
     uses: ./.github/workflows/engine.yaml
+    with:
+      warn: true
 
   build:
     name: Build (${{ matrix.os }} / ${{ matrix.target }})

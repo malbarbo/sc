@@ -27,7 +27,17 @@ on:
       - .github/workflows/engine.yaml
       - '.github/actions/battery/**'
   workflow_dispatch:
+    inputs:
+      warn:
+        description: Run test-warn and test-session-warn too, after a change to cuts/ or to the pin
+        type: boolean
+        default: false
   workflow_call:
+    inputs:
+      warn:
+        description: Run test-warn and test-session-warn too
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -131,9 +141,56 @@ jobs:
       - id: sum
         run: echo "${{ matrix.name }}=${{ steps.battery.outputs.sum }}" >> "$GITHUB_OUTPUT"
 
+  # the batteries with -Weverything, which the cuts need
+  warn:
+    name: ${{ matrix.name }}
+    needs: llvm
+    if: inputs.warn
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    outputs:
+      warn: ${{ steps.sum.outputs.warn }}
+      session-warn-1: ${{ steps.sum.outputs.session-warn-1 }}
+      session-warn-2: ${{ steps.sum.outputs.session-warn-2 }}
+      session-warn-3: ${{ steps.sum.outputs.session-warn-3 }}
+      session-warn-4: ${{ steps.sum.outputs.session-warn-4 }}
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: warn
+            make: test-warn
+          - name: session-warn-1
+            make: test-session-warn
+            shard: 1/4
+          - name: session-warn-2
+            make: test-session-warn
+            shard: 2/4
+          - name: session-warn-3
+            make: test-session-warn
+            shard: 3/4
+          - name: session-warn-4
+            make: test-session-warn
+            shard: 4/4
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/battery
+        id: battery
+        with:
+          key: ${{ needs.llvm.outputs.key }}
+          make: ${{ matrix.make }}
+          name: ${{ matrix.name }}
+          shard: ${{ matrix.shard }}
+
+      - id: sum
+        run: echo "${{ matrix.name }}=${{ steps.battery.outputs.sum }}" >> "$GITHUB_OUTPUT"
+
   same:
     name: Same sc.wasm
-    needs: [ engine, battery ]
+    needs: [ engine, battery, warn ]
     if: ${{ !cancelled() && !failure() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -143,14 +200,24 @@ jobs:
         env:
           ENGINE: ${{ needs.engine.outputs.sum }}
           SUMS: ${{ toJSON(needs.battery.outputs) }}
+          WARN: ${{ needs.warn.result }}
+          WARN_SUMS: ${{ toJSON(needs.warn.outputs) }}
         run: |
           echo "engine $ENGINE"
-          echo "$SUMS"
           test -n "$ENGINE"
-          for n in quick corpus stmts split session-1 session-2 session-3 session-4; do
-            if [ "$(jq -r --arg n "$n" '.[$n]' <<< "$SUMS")" != "$ENGINE" ]; then
-              echo "::error::$n tested another sc.wasm"
-              bad=1
-            fi
-          done
-          test -z "$bad"
+          check() {  # the JSON of the sums, and the names that it must have
+            local n sums="$1" bad=
+            shift
+            echo "$sums"
+            for n; do
+              if [ "$(jq -r --arg n "$n" '.[$n]' <<< "$sums")" != "$ENGINE" ]; then
+                echo "::error::$n tested another sc.wasm"
+                bad=1
+              fi
+            done
+            test -z "$bad"
+          }
+          check "$SUMS" quick corpus stmts split session-1 session-2 session-3 session-4
+          if [ "$WARN" != skipped ]; then
+            check "$WARN_SUMS" warn session-warn-1 session-warn-2 session-warn-3 session-warn-4
+          fi
