@@ -114,6 +114,10 @@ With the estimates above a run takes about 50 minutes: 10 for the build, a
 guess from the 5 that `sc-deps` takes, 16 for the base and about 21 for
 `test-stmts` or a part of `test-session`.
 
+The jobs share one composite action, `.github/actions/battery`, which restores
+the LLVM, installs the tools, calls `make -k`, gives the sha256 and uploads the
+results that differ. All the batteries are one matrix.
+
 ## 4. `SHARD` in `session.py`
 
 `SHARD=1/4` keeps one of every four names, after `ONLY` and `SLICES`. The

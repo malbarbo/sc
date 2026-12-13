@@ -1,8 +1,7 @@
 name: ci
 
-# What runs without LLVM. The engine (build/sc.wasm, the sc that links it)
-# needs the LLVM pin built twice, hours on a runner: its batteries (make
-# test, test-session, test-split...) run on the developer's machine.
+# What runs without LLVM. The batteries of the engine (make test,
+# test-session, test-split...) run in engine.yaml.
 
 on:
   push:

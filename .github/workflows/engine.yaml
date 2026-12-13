@@ -1,0 +1,156 @@
+name: engine
+
+# sc.wasm and the batteries that compare it with the uncut engine, on the
+# LLVM of llvm.yaml (its cache). Each job builds its own sc.wasm, and its own
+# base where the battery needs one, and the last job checks that all of them
+# tested the same sc.wasm (docs/plan-ci-batteries.md).
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'engine/**'
+      - 'rt/**'
+      - 'cuts/**'
+      - 'llvm/**'
+      - 'src/**'
+      - 'wasm/**'
+      - 'tests/**'
+      - 'test/**'
+      - 'scripts/**'
+      - '.cargo/**'
+      - Makefile
+      - Cargo.toml
+      - Cargo.lock
+      - build.rs
+      - rust-toolchain.toml
+      - .github/workflows/engine.yaml
+      - '.github/actions/battery/**'
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+# A push to main cancels the run of the push before. The names are the
+# caller's when release.yaml calls this, and a tag is a push too
+concurrency:
+  group: engine-${{ github.event_name == 'push' && github.ref_type == 'branch' && 'main' || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  llvm:
+    uses: ./.github/workflows/llvm.yaml
+
+  # build/sc.wasm, build/pack/repl and the libraries of the pack: what
+  # build.rs embeds, besides what it compiles for the target
+  engine:
+    name: Build sc.wasm
+    needs: llvm
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    outputs:
+      sum: ${{ steps.battery.outputs.sum }}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/battery
+        id: battery
+        with:
+          key: ${{ needs.llvm.outputs.key }}
+          make: sc-deps
+          name: engine
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sc-deps
+          path: |
+            build/sc.wasm
+            build/pack/repl
+            build/sysroot/lib/wasm32-wasip1/libc.so
+            build/sysroot/lib/wasm32-wasip1/libc++.so
+            build/sysroot/lib/wasm32-wasip1/libc++abi.so
+            build/sysroot/lib/wasm32-wasip1/libsc_rt.so
+            build/sysroot/lib/wasm32-wasip1/libsetjmp.so
+          if-no-files-found: error
+
+  battery:
+    name: ${{ matrix.name }}
+    needs: llvm
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    # each part has an output of its own, because the last part to end would
+    # replace a shared one
+    outputs:
+      quick: ${{ steps.sum.outputs.quick }}
+      corpus: ${{ steps.sum.outputs.corpus }}
+      stmts: ${{ steps.sum.outputs.stmts }}
+      split: ${{ steps.sum.outputs.split }}
+      session-1: ${{ steps.sum.outputs.session-1 }}
+      session-2: ${{ steps.sum.outputs.session-2 }}
+      session-3: ${{ steps.sum.outputs.session-3 }}
+      session-4: ${{ steps.sum.outputs.session-4 }}
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: quick
+            make: test-proto test-checks test-student test-student-node-rs test-stop-node-rs test-ctrl-c
+          - name: corpus
+            make: test
+          - name: stmts
+            make: test-stmts
+          - name: split
+            make: test-split test-split-node test-split-node-rs
+          - name: session-1
+            make: test-session
+            shard: 1/4
+          - name: session-2
+            make: test-session
+            shard: 2/4
+          - name: session-3
+            make: test-session
+            shard: 3/4
+          - name: session-4
+            make: test-session
+            shard: 4/4
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/battery
+        id: battery
+        with:
+          key: ${{ needs.llvm.outputs.key }}
+          make: ${{ matrix.make }}
+          name: ${{ matrix.name }}
+          shard: ${{ matrix.shard }}
+
+      - id: sum
+        run: echo "${{ matrix.name }}=${{ steps.battery.outputs.sum }}" >> "$GITHUB_OUTPUT"
+
+  same:
+    name: Same sc.wasm
+    needs: [ engine, battery ]
+    if: ${{ !cancelled() && !failure() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+
+    steps:
+      - name: Compare the sums
+        env:
+          ENGINE: ${{ needs.engine.outputs.sum }}
+          SUMS: ${{ toJSON(needs.battery.outputs) }}
+        run: |
+          echo "engine $ENGINE"
+          echo "$SUMS"
+          test -n "$ENGINE"
+          for n in quick corpus stmts split session-1 session-2 session-3 session-4; do
+            if [ "$(jq -r --arg n "$n" '.[$n]' <<< "$SUMS")" != "$ENGINE" ]; then
+              echo "::error::$n tested another sc.wasm"
+              bad=1
+            fi
+          done
+          test -z "$bad"

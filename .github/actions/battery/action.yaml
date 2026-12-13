@@ -1,0 +1,113 @@
+name: battery
+description: Runs targets of the Makefile on the LLVM of llvm.yaml, as the developer does
+
+inputs:
+  key:
+    description: The key of the LLVM caches, the output of llvm.yaml
+    required: true
+  make:
+    description: The targets, and variables of make
+    required: true
+  name:
+    description: The name of the results that a failure uploads
+    required: true
+  shard:
+    description: The SHARD of test/session.py
+    default: ''
+
+outputs:
+  sum:
+    description: The sha256 of the sc.wasm that this job built
+    value: ${{ steps.sum.outputs.sum }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache/restore@v6
+      with:
+        path: |
+          build/native/bin
+          build/native/lib/clang
+        key: llvm-native-${{ inputs.key }}
+        fail-on-cache-miss: true
+
+    - uses: actions/cache/restore@v6
+      with:
+        path: build/wasm
+        key: llvm-wasm-${{ inputs.key }}
+        fail-on-cache-miss: true
+
+    - uses: dtolnay/rust-toolchain@v1
+      with:
+        toolchain: 1.100.1
+        target: wasm32-wasip1
+
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 24
+
+    # The versions of the developer's machine. apt's binaryen is too old for
+    # exnref. llvm has llvm-strip, and squashfs-tools makes the pack
+    - name: Install the build tools
+      shell: bash
+      run: |
+        sudo apt-get update -q
+        sudo apt-get install -qy ninja-build cmake squashfs-tools llvm
+        get() { curl -sSfL "https://github.com/$1" | tar "x$2f" - -C "$RUNNER_TEMP"; }
+        get bytecodealliance/wasm-tools/releases/download/v1.220.0/wasm-tools-1.220.0-x86_64-linux.tar.gz z
+        get WebAssembly/binaryen/releases/download/version_132/binaryen-version_132-x86_64-linux.tar.gz z
+        get bytecodealliance/wasmtime/releases/download/v48.0.0/wasmtime-v48.0.0-x86_64-linux.tar.xz J
+        {
+          echo "$RUNNER_TEMP/wasm-tools-1.220.0-x86_64-linux"
+          echo "$RUNNER_TEMP/binaryen-version_132/bin"
+          echo "$RUNNER_TEMP/wasmtime-v48.0.0-x86_64-linux"
+        } >> "$GITHUB_PATH"
+
+    # The engine needs the headers of the LLVM, and make does not fetch them
+    # when the cache has the libraries
+    - name: Get the LLVM sources
+      shell: bash
+      run: make build/src/llvm/CMakeLists.txt
+
+    # -k runs the batteries that come after one that fails
+    - name: make ${{ inputs.make }}
+      shell: bash
+      env:
+        SHARD: ${{ inputs.shard }}
+        MAKE_ARGS: ${{ inputs.make }}
+      run: |
+        export JOBS=$(nproc)
+        make -k $MAKE_ARGS 2>&1 | tee "$RUNNER_TEMP/make.log"
+
+    - name: Sum sc.wasm
+      id: sum
+      shell: bash
+      run: |
+        df -h .
+        echo "sum=$(sha256sum build/sc.wasm | cut -d' ' -f1)" | tee -a "$GITHUB_OUTPUT"
+
+    # The results of the names that differ, from the battery and from its
+    # base: ses-X and pic-X are of the source X
+    - name: Collect the results that differ
+      if: failure()
+      shell: bash
+      run: |
+        mkdir -p "$RUNNER_TEMP/results"
+        test -d build/res || exit 0
+        cd build/res
+        sed -nE 's/^(DIFF|BAD|NOT IN THE BASE) (\S+).*/\2/p' "$RUNNER_TEMP/make.log" | sort -u | head -500 |
+          while read -r n; do
+            for f in */"$n.txt" base/"${n#*-}.txt" base/"pic-$n.txt" base/"pic-${n#*-}.txt"; do
+              if [ -f "$f" ]; then cp --parents "$f" "$RUNNER_TEMP/results"; fi
+            done
+          done
+        for f in */report.txt; do
+          if [ -f "$f" ]; then cp --parents "$f" "$RUNNER_TEMP/results"; fi
+        done
+
+    - uses: actions/upload-artifact@v7
+      if: failure()
+      with:
+        name: results_${{ inputs.name }}
+        path: ${{ runner.temp }}/results
+        overwrite: true
