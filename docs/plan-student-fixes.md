@@ -17,73 +17,27 @@ files that a program opens or includes.
 
 Today `source` (`src/repl.rs`) uses `read_to_string`. A file with `// função`
 saved in Windows-1252 gives `sc: l1.c: stream did not contain valid UTF-8`
-and exit 1, in `sc FILE`, `sc check` and `sc repl FILE`. gcc compiles it
-without a word, and clang warns only about string and character literals.
+and exit 1, in `sc FILE`, `sc check` and `sc repl FILE`. The message does not
+say what to do.
 
-Two ways to accept it:
+The user decided on 2026-12-13 that sc keeps refusing the file. A conversion
+to UTF-8 would give the program another result than gcc gives. `sizeof "ação"`
+would be 7 and not 5, and `'ç'` would be an error. The bytes as they are would
+print wrong accents on a UTF-8 terminal, and a Windows console whose code page
+is not UTF-8 would refuse them.
 
-- **A. Give the bytes to clang.** This is what the review proposes. The
-  output of `printf("ação")` is then in Windows-1252. A UTF-8 terminal shows
-  a wrong character. On a Windows console whose code page is not UTF-8, the
-  standard library of Rust refuses a write that is not UTF-8
-  (`library/std/src/sys/stdio/windows.rs`), so the text would be lost.
-  wasmtime-wasi writes the program's output through that library, and `sc`
-  never sets the code page. A small Rust program on Wine's console got that
-  error at code page 850 and replacement characters at 65001. No run on a
-  real Windows was made. Each literal also gets a warning, and `'ç'`
-  compiles with one.
-- **B. Convert the file to UTF-8.** The program then behaves as if the
-  student had saved the file in UTF-8, the encoding that sc and the page
-  already use. `sizeof "ação"` is 7, where gcc gives 5 for the same file, and
-  `'ç'` is an error, as in any UTF-8 file.
+Only the message changes. It names the line of the first invalid byte:
 
-The plan takes B. `source` reads bytes and drops the three bytes of a UTF-8
-BOM first. The BOM of a file that also has invalid bytes would otherwise
-become `ï»¿`, which clang refuses. If the rest is valid UTF-8, nothing
-changes. If not, `source` decodes the invalid bytes as Windows-1252, which is
-Latin-1 except for 0x80 to 0x9F, and writes one line on stderr:
+    sc: prog.c:1: the file is not in UTF-8, save it in UTF-8
 
-    sc: prog.c: not in UTF-8, read as Windows-1252
+`source` reads the bytes and converts them with `String::from_utf8`, whose
+error says where the valid part ends. A UTF-16 file with a BOM and a binary
+are not valid UTF-8 either, so they get the same message. The exit code stays
+1. An error that comes from reading the file, such as a file that does not
+exist, keeps its message.
 
-Only the invalid bytes go through the table (`utf8_chunks` of the standard
-library finds them). A file that mixes the two encodings, or a UTF-8 file cut
-in the middle of a character, keeps its good accents. If the whole file went
-through the table, the `ação` of such a file would print as `aÃ§Ã£o`. The
-cost is a pair of Windows-1252 characters that is also valid UTF-8, such as
-`É` before a closing curly quote, which becomes one wrong character.
-
-`source` writes the note, so `run`, `check`, `repl FILE` and `sc` inside
-`sc.wasm` all show it, before any diagnostic. The exit code does not change.
-`repl_new` gets its text from the page and does not call `source`. The column
-of a diagnostic counts bytes of the converted text, as in any UTF-8 file, and
-the caret stays in the right place. A file in code page 850 is read as
-Windows-1252 too, so its accents come out wrong, because nothing in the bytes
-tells the two apart.
-
-The decoding is a table of 32 characters and needs no dependency. The five
-bytes that Windows-1252 does not define become the control character of the
-same number, as browsers do.
-
-A file in UTF-16, which Windows tools can write, must not go through that
-table. `source` knows it by the BOM (`FF FE` or `FE FF`) or, without a BOM, by
-a zero in one of the first two bytes. It makes this check before the one of
-UTF-8, because UTF-16 text in plain ASCII is also valid UTF-8, and today it
-gives 90 lines of diagnostics. The file is refused, with a message that says
-what to do:
-
-    sc: prog.c: the file is in UTF-16, save it in UTF-8
-
-Any other file that is not valid UTF-8 and has a zero byte is a binary, such
-as an executable. Today `sc` refuses it in one line. After the conversion,
-`/bin/true` gave 457 lines, 1 MB, of diagnostics. It stays refused:
-
-    sc: prog.c: not a text file
-
-Tests: unit tests in `src/repl.rs` of a function that takes the bytes, so that
-they need no files. They cover pure Windows-1252, 0x80 to 0x9F, a BOM with
-invalid bytes, a mixed file, a cut character, UTF-16 with and without a BOM,
-and a binary. `latin1.c` in `test/checks` has an accent in a comment and one
-in a literal that it prints.
+Test: `latin1.c` in `test/checks`, with valid lines before an accent in a
+comment.
 
 ## 2. The exit code of a trap while the file loads (finding 14)
 
@@ -129,8 +83,7 @@ input.
 in that case. The code of an `exit` still wins, because an input that the
 error cut off still runs.
 
-The bytes of the REPL's input are not converted as those of a file are. The
-REPL still ends at the first invalid line, and the lines after it do not run.
+The message does not change. The REPL still ends at the first invalid line, and the lines after it do not run.
 
 Test: `not-utf8.c.repl` in `test/checks`, with the two lines above. Without
 the fix it exits 0 at the three levels. On `test/node/sc-rs` the exit code is
@@ -256,7 +209,7 @@ second write is also under the `#if`, because at `off` nothing catches it.
 
 The commits go in this order: the four of `src/` (1 to 4, where 2 also
 changes one match in `wasm/lib.rs`), `wasm/` (5), `engine/` (6), `rt/` (7, 8),
-and one for `NOTES.md`, with the encoding and the exit codes. Each commit brings its tests and the lines of
+and one for `NOTES.md`, with the encoding of a file and the exit codes. Each commit brings its tests and the lines of
 `test/checks/expected.txt`. In `docs/review-2026-11-07.md`, each fixed
 finding then names its commit, as the ones before it do.
 
@@ -295,8 +248,7 @@ battery that finds it, with the two `nullptr` files of 6. No cell of
 
 ## Decisions for the user
 
-1. The encoding: B (convert, with a note) or A (the bytes, as gcc). In B, the
-   plan converts only the invalid bytes, which keeps the good accents of a
-   mixed file. The other choice is to convert the whole file.
+1. The encoding. Decided: refuse the file and say that it must be in UTF-8
+   (section 1).
 2. The exit code 134 for a trap in the load, which changes what a script
    that reads the code sees. Nothing in the repository reads the 1.
