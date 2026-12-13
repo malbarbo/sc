@@ -101,7 +101,7 @@ runs:
         cd build/res
         sed -nE 's/^(DIFF|BAD|NOT IN THE BASE) (\S+).*/\2/p' "$RUNNER_TEMP/make.log" | sort -u | head -500 |
           while read -r n; do
-            for f in */"$n.txt" base/"${n#*-}.txt" base/"pic-$n.txt" base/"pic-${n#*-}.txt"; do
+            for f in */"$n.txt" {base,wev-base}/"${n#*-}.txt" base/"pic-$n.txt" base/"pic-${n#*-}.txt"; do
               if [ -f "$f" ]; then cp --parents "$f" "$RUNNER_TEMP/results"; fi
             done
           done
