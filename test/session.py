@@ -297,10 +297,12 @@ def main():
             print(n, txt.splitlines()[-1])
     # seq-: the expected output, all of them in one file
     got = ''.join(f'== {n}\n{txt}' for n, txt, _ in rs if n.startswith('seq-'))
-    if 'seq' in slices and not only and not W_EXTRA:
-        if UPDATE:
+    if 'seq' in slices and not W_EXTRA:
+        if UPDATE and not only:
             open(f'{SEQ}/expected.txt', 'w').write(got)
         exp = open(f'{SEQ}/expected.txt').read() if os.path.exists(f'{SEQ}/expected.txt') else ''
+        if only:
+            exp = ''.join(x for x in re.split(r'^(?=== seq-)', exp, flags=re.M) if x[3:].split('\n')[0] in only)
         d = list(difflib.unified_diff(exp.splitlines(), got.splitlines(), 'expected.txt', 'got', lineterm=''))
         print('\n'.join(d))
         bad += ['seq- (expected.txt)'] * bool(d)
