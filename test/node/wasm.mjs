@@ -39,6 +39,8 @@ const TRAPS = [
 /// wasi(memory): a node:wasi WASI for a module on that memory, not
 /// initialized
 export function wasmApi(wasi) {
+  // V8 keeps 10 frames of a stack by default, and a trap shows them all
+  Error.stackTraceLimit = 1000;
   const handles = [null];
   let engine = null; // the memory of the module that imports the primitives
   let self = null; // and its instance
@@ -110,10 +112,7 @@ export function wasmApi(wasi) {
   }
 
   function wasm_stack() {
-    const limit = Error.stackTraceLimit;
-    Error.stackTraceLimit = 1000;
     const key = wasmFrames(new Error().stack);
-    Error.stackTraceLimit = limit;
     let id = ids.get(key);
     if (id === undefined) {
       id = stacks.push(key);
