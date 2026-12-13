@@ -12,7 +12,7 @@ index 0a41f2bd2..2a5fa6ea6 100644
    return std::nullopt;
  }
 diff --git a/lld/wasm/InputFiles.cpp b/lld/wasm/InputFiles.cpp
-index a9877cbdd..d90ca1ca0 100644
+index a9877cbdd..1127cef5a 100644
 --- a/lld/wasm/InputFiles.cpp
 +++ b/lld/wasm/InputFiles.cpp
 @@ -65,9 +65,14 @@ void InputFile::checkArch(Triple::ArchType arch) const {
@@ -31,7 +31,7 @@ index a9877cbdd..d90ca1ca0 100644
    if (auto ec = mbOrErr.getError()) {
      error("cannot open " + path + ": " + ec.message());
 diff --git a/lld/wasm/InputFiles.h b/lld/wasm/InputFiles.h
-index fd7fcb13f..bcda274f8 100644
+index fd7fcb13f..cb4fd37f7 100644
 --- a/lld/wasm/InputFiles.h
 +++ b/lld/wasm/InputFiles.h
 @@ -195,6 +195,10 @@ InputFile *createObjectFile(MemoryBufferRef mb, StringRef archiveName = "",
@@ -39,7 +39,7 @@ index fd7fcb13f..bcda274f8 100644
  std::optional<MemoryBufferRef> readFile(StringRef path);
  
 +// The bytes of a file the linker reads in place of the disk, which live until
-+// the process ends; nothing for the rest (sc, docs/plan-repl.md §5.4).
++// the link returns; nothing for the rest (sc, docs/plan-repl.md §5.4).
 +extern std::optional<StringRef> (*fileHook)(StringRef path);
 +
  std::string replaceThinLTOSuffix(StringRef path);
@@ -70,7 +70,7 @@ index 1651134cb..92a0265c0 100644
      fatal("failed to write output '" + buffer->getPath() +
            "': " + toString(std::move(e)));
 diff --git a/lld/wasm/Writer.h b/lld/wasm/Writer.h
-index cd32ecffb..4af0a1027 100644
+index cd32ecffb..d6d3af483 100644
 --- a/lld/wasm/Writer.h
 +++ b/lld/wasm/Writer.h
 @@ -9,10 +9,16 @@
