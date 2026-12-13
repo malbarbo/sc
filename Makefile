@@ -86,6 +86,8 @@ $(B)/squashfuse/fs.c:
 	  && git fetch -q --depth 1 $(SQFS_REPO) $(SQFS_COMMIT) && git checkout -q FETCH_HEAD \
 	  && sh gen_swap.sh squashfs_fs.h && : > config.h
 
+# the sources of the corpus that are in the repository: the bases have their results
+CORPUS_SRCS := $(foreach d,samples cxx mod repl,$(wildcard test/$(d)/*))
 CORPUS := $(B)/c-testsuite/.git $(B)/gcc-ts/.git $(B)/src/llvm/CMakeLists.txt
 fetch: $(W)/bin/clang $(CORPUS)
 
@@ -256,10 +258,10 @@ test-stmts: $(B)/sc $(SCLOAD) $(B)/res/base/summary.json
 
 # the slices of the session (docs/plan-repl.md phase 3, §6): ses-, seq-, crash-,
 # mem-; on the uncut engine they are the base of the cut one's
-$(B)/res/session-base/summary.json: $(B)/sc-full.cwasm $(B)/sc test/session.py scripts/flags.py | $(SCLOAD) $(B)/res/base/summary.json
+$(B)/res/session-base/summary.json: $(B)/sc-full.cwasm $(B)/sc test/session.py scripts/flags.py $(CORPUS_SRCS) | $(SCLOAD) $(B)/res/base/summary.json
 	SC_CWASM=$(CURDIR)/$< test/session.py $(B)/sc $(@D)
 
-$(B)/res/session-wev-base/summary.json: $(B)/sc-full.cwasm $(B)/sc test/session.py scripts/flags.py | $(SCLOAD) $(B)/res/wev-base/summary.json
+$(B)/res/session-wev-base/summary.json: $(B)/sc-full.cwasm $(B)/sc test/session.py scripts/flags.py $(CORPUS_SRCS) | $(SCLOAD) $(B)/res/wev-base/summary.json
 	SC_CWASM=$(CURDIR)/$< WFLAGS=-Weverything SLICES=ses,seq,crash test/session.py $(B)/sc $(@D)
 
 test-session: $(B)/sc $(SCLOAD) $(B)/res/session-base/summary.json
@@ -365,11 +367,11 @@ test-dist: dist $(SCLOAD) $(B)/res/base/summary.json $(B)/res/session-base/summa
 	test/checks.py $(B)/cargo/dist/sc
 
 # --- tests: the corpus against the uncut engine
-$(B)/res/base/summary.json: $(B)/sc-full.wasm test/corpus.py scripts/flags.py | $(CORPUS) $(SCLOAD) $(SR)/lib/wasm32-wasip1/libc++.so $(RT).a $(SR)/.setjmp $(IGNORELIST) $(SR)/.ctype
+$(B)/res/base/summary.json: $(B)/sc-full.wasm test/corpus.py scripts/flags.py $(CORPUS_SRCS) | $(CORPUS) $(SCLOAD) $(SR)/lib/wasm32-wasip1/libc++.so $(RT).a $(SR)/.setjmp $(IGNORELIST) $(SR)/.ctype
 	test/corpus.py $< $(B)/res/base
 
 # the same with every warning on, so the cuts keep the code of all warnings
-$(B)/res/wev-base/summary.json: $(B)/sc-full.wasm test/corpus.py scripts/flags.py | $(CORPUS) $(SCLOAD) $(SR)/lib/wasm32-wasip1/libc++.so $(RT).a $(SR)/.setjmp $(IGNORELIST) $(SR)/.ctype
+$(B)/res/wev-base/summary.json: $(B)/sc-full.wasm test/corpus.py scripts/flags.py $(CORPUS_SRCS) | $(CORPUS) $(SCLOAD) $(SR)/lib/wasm32-wasip1/libc++.so $(RT).a $(SR)/.setjmp $(IGNORELIST) $(SR)/.ctype
 	WFLAGS=-Weverything test/corpus.py $< $(B)/res/wev-base
 
 baseline: $(B)/res/base/summary.json
