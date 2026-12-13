@@ -23,8 +23,8 @@ on:
 
 jobs:
   # clang, wasm-ld and the tablegens, for the host, and the libraries and the
-  # generated headers of clang, for make checkinv. Every step that restores
-  # this cache names the same paths, because they are part of its version
+  # generated headers of clang, for make checkinv. The paths are part of the
+  # cache's version, so .github/actions/battery names the same ones
   native:
     name: LLVM (native tools)
     runs-on: ubuntu-24.04
@@ -42,7 +42,7 @@ jobs:
       - uses: actions/cache/restore@v6
         id: cache
         with:
-          path: |
+          path: &native |
             build/native/bin
             build/native/include
             build/native/lib/*.a
@@ -61,12 +61,7 @@ jobs:
       - uses: actions/cache/save@v6
         if: steps.cache.outputs.cache-hit != 'true'
         with:
-          path: |
-            build/native/bin
-            build/native/include
-            build/native/lib/*.a
-            build/native/lib/clang
-            build/native/tools/clang/include
+          path: *native
           key: llvm-native-${{ steps.key.outputs.key }}
 
   # clang and lld as wasm32-wasip1 libraries. The engine's link (scripts/
@@ -91,12 +86,7 @@ jobs:
       - uses: actions/cache/restore@v6
         if: steps.cache.outputs.cache-hit != 'true'
         with:
-          path: |
-            build/native/bin
-            build/native/include
-            build/native/lib/*.a
-            build/native/lib/clang
-            build/native/tools/clang/include
+          path: *native
           key: llvm-native-${{ needs.native.outputs.key }}
           fail-on-cache-miss: true
 

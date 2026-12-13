@@ -131,7 +131,7 @@ jobs:
             make: test-session
             shard: 4/4
 
-    steps:
+    steps: &steps
       - uses: actions/checkout@v7
 
       - uses: ./.github/actions/battery
@@ -178,19 +178,7 @@ jobs:
             make: test-session-warn
             shard: 4/4
 
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: ./.github/actions/battery
-        id: battery
-        with:
-          key: ${{ needs.llvm.outputs.key }}
-          make: ${{ matrix.make }}
-          name: ${{ matrix.name }}
-          shard: ${{ matrix.shard }}
-
-      - id: sum
-        run: echo "${{ matrix.name }}=${{ steps.battery.outputs.sum }}" >> "$GITHUB_OUTPUT"
+    steps: *steps
 
   same:
     name: Same sc.wasm

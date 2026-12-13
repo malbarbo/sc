@@ -152,7 +152,7 @@ jobs:
   # the sc of another profile, for glibc. The other targets have the same
   # sc.wasm, and run only the two programs above
   dist:
-    name: Test the archive (${{ matrix.shard }})
+    name: Test the archive (${{ matrix.part }}/4)
     needs: [ engine, build ]
     runs-on: ubuntu-24.04
     timeout-minutes: 150
@@ -162,11 +162,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { name: dist-1, shard: 1/4 }
-          - { name: dist-2, shard: 2/4 }
-          - { name: dist-3, shard: 3/4 }
-          - { name: dist-4, shard: 4/4 }
+        part: [ 1, 2, 3, 4 ]
 
     steps:
       - uses: actions/checkout@v7
@@ -184,8 +180,8 @@ jobs:
         with:
           key: ${{ needs.engine.outputs.key }}
           make: test-dist DIST_SC=${{ runner.temp }}/archive/sc
-          name: ${{ matrix.name }}
-          shard: ${{ matrix.shard }}
+          name: dist-${{ matrix.part }}
+          shard: ${{ matrix.part }}/4
 
   # The whole matrix publishes through this one job. A release step inside the
   # matrix has every job create the draft at once, and the tag ends up with a
