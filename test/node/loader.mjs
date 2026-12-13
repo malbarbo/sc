@@ -226,7 +226,12 @@ export class Loader {
       this.trap();
     };
     wasi.initialize({ exports: { memory: this.memory } });
-    this.wasi = { ...wasi.wasiImport, proc_exit };
+    // a prompt without its \n shows before the program waits for the answer
+    const fd_read = (fd, ...a) => {
+      if (fd === 0) this.syms.get('fflush')?.v(0);
+      return wasi.wasiImport.fd_read(fd, ...a);
+    };
+    this.wasi = { ...wasi.wasiImport, proc_exit, fd_read };
     this.define('__stack_low', { kind: 'data', v: 16 }, false);
     this.define('__stack_high', { kind: 'data', v: stack }, false);
     // the ticks of the compiled code call it, and nothing here stops them:
