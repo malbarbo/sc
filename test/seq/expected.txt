@@ -140,6 +140,24 @@ cell_5:1:12: note: previous definition is here
 repl exit=0
 9
 run exit=0
+== seq-template-for
+== c001.cpp ok
+== c002.cpp ok
+== c003.cpp ok
+== c004.cpp error
+cell_4:1:38: error: 'static' cannot be used outside a function
+    1 | template for (constexpr int x : a) { static int s = x; std::printf("%d\n", s); }
+      |                                      ^
+== c005.cpp ok
+== c006.cpp ok
+repl exit=0
+1
+2
+3
+1
+2
+3
+run exit=0
 == seq-unbalanced-cxx
 == c001.cpp ok
 == c002.cpp error

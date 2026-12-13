@@ -17,7 +17,7 @@ index 44b51a985..49db7e853 100644
      CurTok->setAnnotationValue(R.get());
  
 diff --git a/clang/lib/Parse/Parser.cpp b/clang/lib/Parse/Parser.cpp
-index 5e1fd4df1..ae427e882 100644
+index 5e1fd4df1..5cf7a9fb0 100644
 --- a/clang/lib/Parse/Parser.cpp
 +++ b/clang/lib/Parse/Parser.cpp
 @@ -859,6 +859,8 @@ Parser::ParseExternalDeclaration(ParsedAttributes &Attrs,
@@ -29,3 +29,13 @@ index 5e1fd4df1..ae427e882 100644
      if (!getLangOpts().ObjC) {
        Diag(Tok, diag::err_expected_external_declaration);
        ConsumeToken();
+@@ -911,6 +913,9 @@ Parser::ParseExternalDeclaration(ParsedAttributes &Attrs,
+   case tok::kw_template:
+   case tok::kw_static_assert:
+   case tok::kw__Static_assert:
++    if (getLangOpts().IncrementalExtensions && Tok.is(tok::kw_template) &&
++        NextToken().is(tok::kw_for))
++      goto dont_know; // a statement, template for
+     // A function definition cannot start with any of these keywords.
+     {
+       SourceLocation DeclEnd;
