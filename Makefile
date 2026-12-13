@@ -429,7 +429,7 @@ size: $(B)/sc.wasm
 
 # what takes long to fetch or build: LLVM, the sysroot, the corpus, and
 # cargo's build of wasmtime
-KEEP := src native wasm $(notdir $(W)) runtimes sysroot c-testsuite gcc-ts squashfuse cargo \
+KEEP := src nix native wasm $(notdir $(W)) runtimes sysroot c-testsuite gcc-ts squashfuse cargo \
   Toolchain-WASI-LLVM.cmake Toolchain-runtimes.cmake
 
 clean:
