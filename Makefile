@@ -369,10 +369,17 @@ test-checks: repl
 # panic=abort), against the same bases. DIST_SC=<path> gives another sc,
 # already built, as the one in the archive of a release
 DIST_SC := $(B)/cargo/dist/sc
-test-dist: $(if $(filter file,$(origin DIST_SC)),dist) $(SCLOAD) $(B)/res/base/summary.json $(SESSION_BASE)/summary.json sc-deps
+TEST_DIST := $(addprefix test-dist-,split session student checks)
+.PHONY: $(TEST_DIST)
+test-dist: $(TEST_DIST)
+$(TEST_DIST): $(if $(filter file,$(origin DIST_SC)),dist) $(SCLOAD) sc-deps
+test-dist-split: $(B)/res/base/summary.json
 	test/split.py $(DIST_SC) $(B)/res/split-dist
+test-dist-session: $(SESSION_BASE)/summary.json
 	test/session.py $(DIST_SC) $(B)/res/session-dist $(SESSION_BASE)/summary.json
+test-dist-student:
 	test/student.py $(DIST_SC)
+test-dist-checks:
 	test/checks.py $(DIST_SC)
 
 # --- tests: the corpus against the uncut engine
