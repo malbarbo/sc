@@ -1,0 +1,18 @@
+#include <cstddef>
+consteval int three() { return 3; }
+three()
+three() + three()
+int y = 0;
+y = three();
+y
+{ y = three() * 2; }
+y
+consteval int twice(int n) { return n * 2; }
+twice(twice(three()))
+struct P { int a; consteval P(int v) : a(v) {} };
+P(4).a
+consteval std::nullptr_t null() { return nullptr; }
+null()
+:type twice(1)
+twice(y)
+y

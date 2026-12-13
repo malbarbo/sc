@@ -126,6 +126,63 @@ sc: the engine crashed on this cell; the session is as it was before it
 sc: the engine crashed on this cell; the session is as it was before it
 LLVM ERROR: #pragma clang __debug llvm_fatal_error
 sc: the engine crashed on this cell; the session is as it was before it
+== consteval.cpp.repl off exit=0
+(int) 3
+(int) 6
+(int) 3
+(int) 6
+(int) 12
+(int) 4
+(std::nullptr_t) nullptr
+int
+(int) 6
+cell_16:1:1: error: call to consteval function 'twice' is not a constant expression
+    1 | twice(y)
+      | ^
+cell_16:1:7: note: read of non-const variable 'y' is not allowed in a constant expression
+    1 | twice(y)
+      |       ^
+cell_5:1:5: note: declared here
+    1 | int y = 0;
+      |     ^
+== consteval.cpp.repl on exit=0
+(int) 3
+(int) 6
+(int) 3
+(int) 6
+(int) 12
+(int) 4
+(std::nullptr_t) nullptr
+int
+(int) 6
+cell_16:1:1: error: call to consteval function 'twice' is not a constant expression
+    1 | twice(y)
+      | ^
+cell_16:1:7: note: read of non-const variable 'y' is not allowed in a constant expression
+    1 | twice(y)
+      |       ^
+cell_5:1:5: note: declared here
+    1 | int y = 0;
+      |     ^
+== consteval.cpp.repl strict exit=0
+(int) 3
+(int) 6
+(int) 3
+(int) 6
+(int) 12
+(int) 4
+(std::nullptr_t) nullptr
+int
+(int) 6
+cell_16:1:1: error: call to consteval function 'twice' is not a constant expression
+    1 | twice(y)
+      | ^
+cell_16:1:7: note: read of non-const variable 'y' is not allowed in a constant expression
+    1 | twice(y)
+      |       ^
+cell_5:1:5: note: declared here
+    1 | int y = 0;
+      |     ^
 == dangling.cpp off exit=0
 1252444
 == dangling.cpp on exit=134

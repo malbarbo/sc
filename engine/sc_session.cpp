@@ -31,6 +31,7 @@
 #include "clang/Lex/Preprocessor.h"
 #include "clang/Lex/PreprocessorOptions.h"
 #include "clang/Parse/Parser.h"
+#include "clang/Sema/EnterExpressionEvaluationContext.h"
 #include "clang/Sema/Lookup.h"
 #include "clang/Sema/Sema.h"
 #include "llvm/Analysis/ValueTracking.h"
@@ -355,11 +356,16 @@ public:
     Parser::DeclGroupPtrTy ADecl;
     Sema::ModuleImportState ImportState;
     DiagnosticsEngine &Diags = S.getDiagnostics();
+    // Sema evaluates the calls of consteval functions at the end of a context.
+    // A function body and an initializer have one, a statement of a cell does not
+    auto Parse = [&](bool First) {
+      EnterExpressionEvaluationContext Context(S, Sema::ExpressionEvaluationContext::PotentiallyEvaluated);
+      return First ? P->ParseFirstTopLevelDecl(ADecl, ImportState) : P->ParseTopLevelDecl(ADecl, ImportState);
+    };
     if (TypeOf) {
       // one expression without its `;`, which the CodeGen does not see
       unsigned Decls = 0;
-      for (bool AtEOF = P->ParseFirstTopLevelDecl(ADecl, ImportState); !AtEOF;
-           AtEOF = P->ParseTopLevelDecl(ADecl, ImportState))
+      for (bool AtEOF = Parse(true); !AtEOF; AtEOF = Parse(false))
         if (ADecl && !Diags.hasErrorOccurred())
           for (Decl *D : ADecl.get()) {
             auto *TLSD = dyn_cast<TopLevelStmtDecl>(D);
@@ -379,8 +385,7 @@ public:
       Fail(C.getTranslationUnitDecl());
       return nullptr;
     }
-    for (bool AtEOF = P->ParseFirstTopLevelDecl(ADecl, ImportState); !AtEOF;
-         AtEOF = P->ParseTopLevelDecl(ADecl, ImportState)) {
+    for (bool AtEOF = Parse(true); !AtEOF; AtEOF = Parse(false)) {
       if (ADecl && !Diags.hasErrorOccurred())
         for (Decl *D : ADecl.get())
           if (auto *TLSD = dyn_cast<TopLevelStmtDecl>(D); TLSD && TLSD->isSemiMissing())
