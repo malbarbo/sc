@@ -314,6 +314,12 @@ error: division by zero
 error: division by zero
     at a lambda in main (lambda.cpp:7:64)
     at main (lambda.cpp:7:5)
+== latin1.c off exit=1
+sc: latin1.c:3: the file is not in UTF-8, save it in UTF-8
+== latin1.c on exit=1
+sc: latin1.c:3: the file is not in UTF-8, save it in UTF-8
+== latin1.c strict exit=1
+sc: latin1.c:3: the file is not in UTF-8, save it in UTF-8
 == leak-global.c off exit=0
 3
 == leak-global.c on exit=0

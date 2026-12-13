@@ -95,7 +95,12 @@ pub fn lang_of(lang: Option<Lang>, file: Option<&Path>) -> Lang {
 
 /// The source of `file`, which the diagnostics name after it (`#line`).
 pub fn source(file: &Path) -> Result<String> {
-    let src = std::fs::read_to_string(file).map_err(|e| format!("{}: {e}", file.display()))?;
+    let src = std::fs::read(file).map_err(|e| format!("{}: {e}", file.display()))?;
+    let src = String::from_utf8(src).map_err(|e| {
+        let valid = &e.as_bytes()[..e.utf8_error().valid_up_to()];
+        let line = 1 + valid.iter().filter(|&&b| b == b'\n').count();
+        format!("{}:{line}: the file is not in UTF-8, save it in UTF-8", file.display())
+    })?;
     // clang skips a BOM only at the start of its buffer, where the #line is
     let src = src.strip_prefix('\u{feff}').unwrap_or(&src);
     let name = file.display().to_string().replace('\\', "\\\\").replace('"', "\\\"");
