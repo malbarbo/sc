@@ -52,7 +52,7 @@ ENGINE_FLAGS := --target=wasm32-wasip1 --sysroot $(W)/share/wasi-sysroot -D_WASI
   -fvisibility-inlines-hidden -ffunction-sections -fdata-sections -Os -DNDEBUG -std=c++17 \
   -fno-exceptions -fno-rtti -Wall -Wno-unused-parameter
 
-.PHONY: all fetch llvm sysroot engine trim loader baseline test test-small test-warn learn learn-session checkinv size test-proto test-split test-session test-session-warn test-split-node test-split-node-rs test-student-node-rs test-stop-node-rs test-student test-checks test-dist repl sc-deps test-loader test-ctrl-c check rs-wasm dist dist-windows llvm-key clean
+.PHONY: all fetch llvm sysroot engine trim loader baseline test test-small test-warn learn learn-session checkinv size test-proto test-split test-stmts test-session test-session-warn test-split-node test-split-node-rs test-student-node-rs test-stop-node-rs test-student test-checks test-dist repl sc-deps test-loader test-ctrl-c check rs-wasm dist dist-windows llvm-key clean
 all: $(B)/sc.wasm
 
 # --- sources
@@ -249,6 +249,10 @@ $(B)/sc-full.cwasm: $(B)/sc-full.wasm $(SC_REPL)
 # the corpus as cells (test/split.py), against the program whole, pic-
 test-split: $(B)/sc $(SCLOAD) $(B)/res/base/summary.json
 	test/split.py $(B)/sc
+
+# the statements of the corpus's main functions as cells (test/stmts.py)
+test-stmts: $(B)/sc $(SCLOAD) $(B)/res/base/summary.json
+	test/stmts.py $(B)/sc
 
 # the slices of the session (docs/plan-repl.md phase 3, §6): ses-, seq-, crash-,
 # mem-; on the uncut engine they are the base of the cut one's

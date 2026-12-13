@@ -5729,6 +5729,12 @@ length at the top, or a `static` or `return` outside a function. Another 6
 compile and print something else. One of them is new, and calls `longjmp` to
 a `setjmp` of an earlier cell, which is undefined behaviour.
 
+`make test-stmts` (`test/stmts.py`) is this measurement as a battery. It
+compares with `pic-`, as `test-split` does, where `pr98304-2` does not
+compile, so it has 1720 programs: 1652, 1657 and 1697 work. Its `KNOWN` has
+the 154 results that differ, each with the reason. Some come from the cut of
+`main` and not from the REPL. It takes 38 minutes with 2 jobs.
+
 ## 79. The LLVM from a Nix flake
 
 `flake.nix` and `nix/llvm.nix` build the LLVM of `build/` with the tools of

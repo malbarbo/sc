@@ -230,6 +230,7 @@ make repl        # build/cargo/release/sc, the REPL
 make test-proto  # Log over sc.wasm's session (tests/session.rs)
 make learn-session # after make learn: what only the REPL's session calls
 make test-split  # the corpus's programs as REPL cells (build/sc)
+make test-stmts  # the statements of their main functions as REPL cells
 make test-session # the session's other slices (test/session.py) against the uncut sc.wasm
 make test-session-warn # ses-, seq- and crash- with -Weverything
 make test-split-node # test-split with the JS loader (test/node/scload)
