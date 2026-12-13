@@ -327,10 +327,10 @@ int sc_session_cell(sc_session *s, const char *src, unsigned len, int mode) {
         }
       return St;
     }
-    // there is no memory for the copy, so what a cell that fails leaves
+    // there is no memory for the copy, so what a cell that is not kept leaves
     // stays in the session, which is lost
     int St = cell(s, src, len, mode);
-    if (St != SC_ERROR)
+    if (St == SC_OK && mode != SC_CELL_TYPE)
       return St;
     s->Lost = true;
     return SC_LOST;

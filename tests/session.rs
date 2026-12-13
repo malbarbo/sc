@@ -171,6 +171,20 @@ fn no_memory_for_the_copy() {
     assert_eq!(r.cell(b"std::map<int, int> m;").unwrap().status, CellStatus::Ok);
 }
 
+/// An input that stops short leaves nothing without the copy too, here the
+/// guard of a header.
+#[test]
+fn no_memory_for_an_unfinished_input() {
+    let mut r = repl(true);
+    assert_eq!(r.cell(b"#include <map>").unwrap().status, CellStatus::Ok);
+    r.limit(Limits { timeout: None, memory: Some(0) });
+    let guard = "#ifndef H\n#define H\nint g();\n#endif\n";
+    let a = r.cell_if_whole(format!("{guard}int f()").as_bytes()).unwrap();
+    assert_eq!(a.status, CellStatus::Lost);
+    r.limit(Limits::default());
+    assert_eq!(r.cell(format!("{guard}int f() {{ return g(); }}").as_bytes()).unwrap().status, CellStatus::Ok);
+}
+
 /// Enter in the REPL: a cell whose first error is at its end stops short and
 /// leaves nothing; the depth comes from the lexer.
 #[test]
@@ -288,7 +302,7 @@ fn type_of() {
     // C++: the names of a class or a template's inside are left out; the
     // copy constructor Sema defines goes with the expression
     let mut r = repl(true);
-    let src = "#include <string>\n#include <vector>\nstd::string s; std::vector<int> v; struct T { std::string a; } t;";
+    let src = "#include <regex>\n#include <vector>\nstd::string s; std::vector<int> v; struct T { std::string a; } t;";
     assert_eq!(r.cell(src.as_bytes()).unwrap().status, CellStatus::Ok);
     for (src, want) in [("s", "std::string"), ("s + \"c\"", "std::string"), ("s.size()", "size_t"),
                         ("v[0]", "int"), ("v.begin()", "std::__wrap_iter<int *>"), ("T(t)", "T")] {
