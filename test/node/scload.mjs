@@ -3,7 +3,8 @@
 // stops them as scload does, for test/split.py and test/session.py.
 //
 // usage: node scload.mjs [-L dir]... [--dir host::guest]... [--stack bytes] first.so [entry.so]... [-- args...]
-import process from 'node:process';
+// process is the global one: an import of node:process reads process.stdin, which
+// makes fd 0 non-blocking, and a program that waits for its input fails to read
 import { WASI } from 'node:wasi';
 import { Exit, Loader, STACK, libdirs } from './loader.mjs';
 

@@ -5,9 +5,10 @@
 //
 // usage: node sc-rs.mjs [-q] [-x LANG] [--safety LEVEL] [FILE [ARG]...]
 // (SC_WASM: the module, build/sc.wasm)
+// process is the global one: an import of node:process reads process.stdin, which
+// makes fd 0 non-blocking, and a program that waits for its input fails to read
 import fs from 'node:fs';
 import path from 'node:path';
-import process from 'node:process';
 import { WASI } from 'node:wasi';
 import { wasmApi } from './wasm.mjs';
 
