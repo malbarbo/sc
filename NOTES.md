@@ -5793,3 +5793,25 @@ The main thread waited for a thread of V8 that did not finish
 (`WorkerThreadsTaskRunner::Shutdown`), after the program had written all its
 output. It happened 13 times in 8000 runs on NSolid 24.24, and never in 16000
 runs that set `process.exitCode`.
+
+## 83. The batteries in the CI
+
+`.github/workflows/engine.yaml` runs the batteries on GitHub's runners, with 4
+processors each. In the first run (49169350762), all of them passed, with the
+same counts as on the developer's machine, in 59 minutes:
+
+| Job | Time |
+|---|---|
+| `engine` | 6 min |
+| `quick` | 17 min |
+| `corpus` | 49 min |
+| `stmts` | 58 min |
+| `split` | 58 min |
+| `session`, 4 parts | 36 to 58 min |
+
+The runners differ in speed. The base of the corpus took from 16 to 28 minutes,
+so a time says little about a change to the code.
+
+The nine jobs built `sc.wasm` apart, and all of them gave the same sha256. A
+build on the developer's machine gives another one, because the folder is
+another (§79).

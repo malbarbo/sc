@@ -237,6 +237,10 @@ make test-split-node # test-split with the JS loader (test/node/scload)
 make test-split-node-rs # and with sc.wasm's loader on Node (test/node/scload-rs)
 ```
 
+The CI runs these batteries after a push to `main` that changes the code or the
+tests (`.github/workflows/engine.yaml`), and a release runs all of them before
+it publishes. `NOTES.md` §83 has the times.
+
 The first `make` fetches wasi-sdk 29, the LLVM pin with the patches, and the
 corpus (c-testsuite and gcc's torture tests). It then builds LLVM natively for
 tablegen and wasm-ld, and cross-builds it for wasm.
