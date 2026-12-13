@@ -8,7 +8,8 @@ Programs (test/samples, c-testsuite, gcc torture execute/) are compiled with
 clang's C tests) are only compiled: diagnostics and the object's md5.
 Writes <outdir>/<name>.txt and <outdir>/summary.json {name: normalized md5}.
 With a base summary, lists the files whose result differs and fails if any.
-CORPUS=small runs only the programs, ONLY=<file> the results it names;
+CORPUS=small runs only the programs, ONLY=<name>,... (or a file of names)
+the results, as in summary.json;
 JOBS sets the parallelism (48);
 WFLAGS adds warning flags (e.g. -Weverything).
 C (gnu23; gnu17 for c-testsuite and the gcc torture tests) and C++ (gnu++26)
@@ -27,7 +28,7 @@ the macros it was built with, libc++'s hardening among them. As a REPL
 session does, pic-, repl- and the levels compile with -gline-tables-only:
 the debug info, for where a trap is (NOTES.md §31, §33).
 """
-from corpuslib import norm_hash, diff, sources, source_name
+from corpuslib import norm_hash, diff, only_names, sources, source_name
 import hashlib, re, json, os, subprocess, sys, glob
 from concurrent.futures import ThreadPoolExecutor
 R = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
@@ -212,8 +213,7 @@ def std_pcm(level=None):
     return n, norm_hash(txt)
 
 seqs = sorted({re.match(r'[a-z]+', f)[0] for f in os.listdir(f'{R}/test/repl')})
-if os.environ.get('ONLY'):  # ONLY=<file>: only the results named there, one per line
-    only = set(open(os.environ['ONLY']).read().split())
+if only := only_names():
     progs = [pr for pr in progs if name(pr) in only]
     seqs = [s for s in seqs if f'repl-{s}' in only]
 with ThreadPoolExecutor(int(os.environ.get('JOBS', '48'))) as ex:
