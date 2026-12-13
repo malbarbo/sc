@@ -824,6 +824,43 @@ uninit-string.c:4:15: note: initialize the variable 'name' to silence this warni
       |                = NULL
 error: invalid memory access through an uninitialized pointer
     in main
+== unpoison.c.repl off exit=0
+the block keeps its 6 bytes
+error: undefined symbol: __asan_unpoison_memory_region
+    at cell_5:1:1
+error: undefined symbol: __asan_unpoison_memory_region
+    at cell_8:1:1
+error: undefined symbol: __asan_unpoison_memory_region
+    at cell_11:1:1
+== unpoison.c.repl on exit=1
+the block keeps its 6 bytes
+error: heap-buffer-overflow: write of 1 byte, 0 bytes past the end of a block of 6 bytes
+    at cell_9:1:6
+the block was allocated
+    at __cxx_global_var_init (cell_4:1:11)
+error: heap-buffer-overflow: write of 1 byte, 0 bytes past the end of a block of 8 bytes
+    at cell_12:1:6
+the block was allocated
+    at __cxx_global_var_init (cell_10:1:11)
+== unpoison.c.repl strict exit=1
+the block keeps its 6 bytes
+cell_3:1:6: warning: identifier '__asan_unpoison_memory_region' is reserved because it starts with '__' [-Wreserved-identifier]
+    1 | void __asan_unpoison_memory_region(const volatile void *, size_t);
+      |      ^
+cell_4:1:7: warning: implicit conversion when initializing 'char *' with an expression of type 'void *' is not permitted in C++ [-Wimplicit-void-ptr-cast]
+    1 | char *p = malloc(6);
+      |       ^   ~~~~~~~~~
+error: heap-buffer-overflow: write of 1 byte, 0 bytes past the end of a block of 6 bytes
+    at cell_9:1:6
+the block was allocated
+    at __cxx_global_var_init (cell_4:1:11)
+cell_10:1:7: warning: implicit conversion when initializing 'char *' with an expression of type 'void *' is not permitted in C++ [-Wimplicit-void-ptr-cast]
+    1 | char *q = malloc(8);
+      |       ^   ~~~~~~~~~
+error: heap-buffer-overflow: write of 1 byte, 0 bytes past the end of a block of 8 bytes
+    at cell_12:1:6
+the block was allocated
+    at __cxx_global_var_init (cell_10:1:11)
 == unsigned.c off exit=0
 balance: 4294967286
 == unsigned.c on exit=0

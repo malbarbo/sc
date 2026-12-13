@@ -1,0 +1,12 @@
+#include <stdio.h>
+#include <stdlib.h>
+void __asan_unpoison_memory_region(const volatile void *, size_t);
+char *p = malloc(6);
+__asan_unpoison_memory_region(p, 3);
+p[5] = 1;
+puts("the block keeps its 6 bytes");
+__asan_unpoison_memory_region(p + 7, 0);
+p[6] = 1;
+char *q = malloc(8);
+__asan_unpoison_memory_region(q, 8);
+q[8] = 1;

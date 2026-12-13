@@ -472,9 +472,13 @@ void __asan_poison_memory_region(const volatile void *p, size_t n) {
 }
 
 void __asan_unpoison_memory_region(const volatile void *p, size_t n) {
+  if (!n) return;
   uintptr_t a = (uintptr_t)p & ~(uintptr_t)7, b = (uintptr_t)p + n;
   memset(shadow(a), 0, (b - a) / 8);
-  if ((b - a) % 8 && *shadow(b & ~(uintptr_t)7) != 0) *shadow(b & ~(uintptr_t)7) = (b - a) % 8;
+  // the last granule, if partly in the region, keeps the bytes it has past b;
+  // a poisoned one is negative
+  int8_t *last = (int8_t *)shadow(b), k = b % 8;
+  if (k && *last && *last < k) *last = k;
 }
 
 // --- libc++'s containers: the room past a vector's size, or around a
