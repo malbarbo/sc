@@ -16,6 +16,7 @@ usage: flags.py [c++|gnu17] [pic] [pcm|mod] [off|on|strict] [g]
                                     (build/repl, sc.h); file: of `sc FILE`;
                                     build /sc: the pack's (build/pack)
 """
+import re
 import sys
 
 FLAGS = ['-cc1', '-triple', 'wasm32-unknown-wasip1', '-emit-obj', '-Wall', '-Wextra',
@@ -196,7 +197,9 @@ def res(build):
 
 def real(fl, build, pcm=None):
     """fl with the build's paths in place of the engine's view"""
-    fl = [x.replace('/sysroot', f'{build}/sysroot').replace('/res/', res(build) + '/') for x in fl]
+    # in one pass: the build's own path may have /res/ in it
+    to = {'/sysroot': f'{build}/sysroot', '/res/': res(build) + '/'}
+    fl = [re.sub('|'.join(to), lambda m: to[m[0]], x) for x in fl]
     return [x.replace('/m/std.pcm', pcm) for x in fl] if pcm else fl
 
 
