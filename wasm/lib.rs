@@ -237,8 +237,7 @@ fn repl(platform: Inside, lang: Lang, safety: Safety) -> sc::repl::Result<i32> {
             }
             input = std::mem::take(&mut unfinished);
         } else {
-            let line = line.strip_suffix('\n').map_or(line.as_str(), |l| l.strip_suffix('\r').unwrap_or(l));
-            input += line;
+            input += line.lines().next().unwrap_or("");
             if shell.enter(&input, input.len()) != Enter::Run {
                 unfinished = input.clone();
                 input.push('\n');
