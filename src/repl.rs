@@ -3,8 +3,9 @@
 //! REPL, loads it on top of the cells before. Loading runs the cell's
 //! statements at the top level, which the session's incremental mode
 //! accepts. Where the compiler and the code run is the [`Platform`]'s: the
-//! native `sc` has the compiler in a child and wasmtime; sc.wasm, the
-//! session in the same module and the host's primitives.
+//! native `sc` runs the session of sc.wasm and the code on wasmtime;
+//! sc.wasm has the session in the same module and runs the code on the
+//! host's primitives.
 use crate::engine::{Answer, CellStatus, Compiler, Log, LogError};
 use crate::loader::runtime::Runtime;
 use crate::loader::{self, source_name, Error, Frame, Lib, Loader, Shown, TrapKind, Val, STACK};

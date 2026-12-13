@@ -304,7 +304,6 @@ const ONE_LIGHT: Palette = Palette {
     prompt: "\x1b[38;2;91;121;227m",
 };
 
-/// C23's keywords and C++26's, which Tab also offers.
 impl Highlighter for InputHelper {
     fn highlight<'l>(&self, line: &'l str, _pos: usize) -> Cow<'l, str> {
         if self.color {
