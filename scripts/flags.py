@@ -199,8 +199,9 @@ def real(fl, build, pcm=None):
     """fl with the build's paths in place of the engine's view"""
     # in one pass: the build's own path may have /res/ in it
     to = {'/sysroot': f'{build}/sysroot', '/res/': res(build) + '/'}
-    fl = [re.sub('|'.join(to), lambda m: to[m[0]], x) for x in fl]
-    return [x.replace('/m/std.pcm', pcm) for x in fl] if pcm else fl
+    if pcm:
+        to['/m/std.pcm'] = pcm
+    return [re.sub('|'.join(to), lambda m: to[m[0]], x) for x in fl]
 
 
 def session(cxx, build, c17=False, mod=False, pcm=None, level=None, file=False):
