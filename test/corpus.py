@@ -231,5 +231,8 @@ if len(sys.argv) > 3:
     bad = diff(base, res)
     for k in bad:
         print('DIFF', k)
+    for k in base:
+        if base[k] == res.get(k) == 'TIMEOUT':
+            print('TIMEOUT', k, '(in the base too: not compared)')
     print(f'{len(res)} files, {len(bad)} differ from the base')
     sys.exit(1 if bad else 0)
