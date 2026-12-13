@@ -128,7 +128,7 @@ static int cell(sc_session *s, const char *src, unsigned len, int mode) {
 // and the sbrk calls after it take what it left free. The heap
 // so sees what it sees without the copy (and with the host's snapshot): the
 // same addresses, and clang the same order where it iterates over pointers.
-// What the heap grew in the cell is zeroed, as it was.
+// What the heap grew in the cell is zeroed and free again.
 //
 // A trap (Ctrl-C, the host's time limit) may stop the cell anywhere: what
 // says where the copy is (Brk, Snap, Mv) is not in it, so that putting it
@@ -225,8 +225,9 @@ struct Snapshot {
       memcpy((char *)A, (const char *)Top + At, B - A);
       At += B - A;
     });
-    // the heap as it was, but what it grew stays its: as memory.size
+    // what the heap grew is free again, for sbrk to give without a move
     memset((char *)Size, 0, Top - Size);
+    End = Size;
     // the memory is as before the cell: these allocate from it, and sbrk
     // moves what they are copied from, which Used now covers
     Used = U + D + Y;

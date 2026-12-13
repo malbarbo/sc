@@ -145,6 +145,17 @@ fn memory_after_replay() {
     assert!(!over(Mode::Replay));
 }
 
+/// What the heap grew in a cell that failed serves the next one.
+#[test]
+fn memory_after_errors() {
+    let mut g = Guest::new(Limits { timeout: None, memory: Some(200 << 20) }).unwrap();
+    g.new_session(&args(true)).unwrap();
+    for _ in 0..8 {
+        assert_eq!(g.cell(b"#include <map>\nint x = nope;", Mode::So).unwrap().status, CellStatus::Error);
+    }
+    assert!(!g.over_memory());
+}
+
 /// Enter in the REPL: a cell whose first error is at its end stops short and
 /// leaves nothing; the depth comes from the lexer.
 #[test]
