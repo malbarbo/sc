@@ -1,6 +1,7 @@
 # Plan: the batteries in the CI
 
-Status: draft.
+Status: reviewed on 2026-12-13 by four reviewers, who put their corrections in
+the text. It waits for the user's approval.
 
 The CI runs none of the batteries that need the engine. `ci.yaml` runs clippy
 and the tests of the loader, and `release.yaml` builds its own `sc.wasm` and
@@ -23,7 +24,9 @@ Windows binaries. `ci.yaml` already runs `check` and `test-loader`.
 - The job `engine` of `release.yaml` made `sc.wasm` from those caches in 5
   minutes and 23 seconds (run 42280578981).
 - The repository is public, so the standard runners cost nothing. A Linux one
-  has 4 processors and 16 GB of memory, and a job may take 6 hours.
+  has 4 processors, 16 GB of memory and 14 GB of disk, and a job may take 6
+  hours. The folders that `corpus` needs take about 9 GB on the developer's
+  machine.
 
 ## 2. How long the batteries take
 
@@ -62,31 +65,43 @@ the LLVM, installs the tools and calls `make`, as the developer does:
 | `split` | `test-split`, `test-split-node`, `test-split-node-rs` |
 | `session`, 4 parts | `test-session` with `SHARD` |
 
-No job takes a file from another one, so each builds its own `sc.wasm` and its
-own base. This repeats about 10 minutes of build and 16 of the base in each
-job, which costs nothing on a public repository and does not make the run
-longer, because a shared build would come before the batteries anyway.
+No job takes a file from another one, so each builds its own `sc.wasm`, and its
+own base where the battery needs one. This repeats about 10 minutes of build
+and 16 of the base, which costs nothing on a public repository and does not
+make the run longer, because a shared build would come before the batteries
+anyway.
 
 A last job, `same`, checks that every job tested the `sc.wasm` that `engine`
-uploaded. Each job gives the sha256 of its own. They should be equal, because
-the LLVM comes from one cache, and the folder and the versions of the tools
-are the same. This was not measured on the runners. If they differ, the jobs
-take `sc.wasm` from `engine`, and the plan comes back to the user.
+uploaded. Each job gives the sha256 of its own as an output. Each part of a
+matrix needs an output with its own name, because the last part would replace
+a shared one. GitHub skips a job when it skipped one that the job needs, so
+`same` has the condition `!cancelled() && !failure()`, and runs without the
+jobs of `warn` too. It fails when a job that ran gave no sha256.
 
-Three reviewers checked an earlier design, where one job built everything and
-sent it to the others in a tar file. It needed old dates on the sources and
-empty files in place of the LLVM, so that `make` would not build again.
+The sums should be equal, because the LLVM comes from one cache, and the
+folder, the home and the umask are the same. All three change the bytes. On the
+developer's machine `pack.py` and the last `wasm-ld` gave the same bytes with 1,
+4 and 20 processors, and `wasm-opt` gave the bytes of `build/sc.wasm` again.
+Nobody has built the objects of `engine/`, the sysroot and the Rust of `wasm/`
+twice to compare them, nor compared two runners. `cmake`, `ninja` and the
+libclang of `bindgen` come from the runner's image, which GitHub may update in
+the middle of a run.
+If the sums differ for another reason, the plan comes back to the user, and the
+alternative is that the jobs take `sc.wasm` from `engine`.
 
-The input `warn` adds `test-warn` and `test-session-warn` as more jobs of the
-same shape. A release turns it on, and so does a run by hand after a change to
-`cuts/` or to the pin.
+The input `warn` adds `test-warn` and `test-session-warn`, this one in 4 parts
+too, as more jobs of the same shape. A release turns it on, and so does a run
+by hand after a change to `cuts/` or to the pin.
 
 `checkinv` links the clang libraries of `build/native/lib`, which the cache
-leaves out. With them and the generated headers the cache grows by about 60
-MB, and the change of its paths costs one new build of the native tools.
+leaves out. The cache gets `build/native/lib/*.a`, `build/native/include` and
+`build/native/tools/clang/include`, and not the whole folders, which have the
+objects too. It grows by about 60 MB, and the change of its paths costs one new
+build of the native tools.
 
-Each job installs the versions of the developer's machine: wasmtime 48.0.0,
-Node 24, binaryen 132 and wasm-tools 1.220.0, and apt's `llvm` for
+Each job installs Rust 1.100.1 with the target wasm32-wasip1, apt's
+`squashfs-tools`, and the versions of the developer's machine: wasmtime 48.0.0,
+Node 24, binaryen 132 and wasm-tools 1.220.0. It also installs apt's `llvm` for
 `llvm-strip`, which the x64 image lacks. `JOBS` is the number of processors,
 because the scripts run 48 jobs by default and a program of `test-split` has a
 limit of 20 seconds. The matrix has `fail-fast: false`, because a part that
@@ -105,7 +120,14 @@ base of a part has only the names of the part, and the comparison does too. A
 part also writes its `summary.json`, which `ONLY` does not. The check of
 `seq-` against `expected.txt` needs all of `seq-`, so it goes whole to the
 first part, and the other parts skip the check. `mem-c` and `mem-cxx` are the
-first two names of the list, so they go to different parts.
+first two names of the list, so they go to different parts. The count goes
+over the sources, because the list of `crash-` comes from the base, and each
+part has its own.
+
+`make` passes `SHARD` from the environment to the rule of the base and to the
+battery. On the developer's machine the base of a part stays in `build/res`, and
+a whole run after it would compare only a quarter of the names. So `session.py`
+also fails on a result that the base does not have.
 
 ## 5. When it runs
 
@@ -137,16 +159,21 @@ The batteries of `engine.yaml` run on the `sc` of the `release` profile for
 linux-gnu. A student gets the `dist` profile, with LTO and `panic=abort`, on
 musl, Windows or macOS. So a new job `dist` runs the batteries of `test-dist`
 on the binary of the x86_64 musl archive, and `publish` needs it. For this, a
-variable gives `test-dist` a binary that is already built. It is again a matrix
-of 4 parts, each with its own base. The other five targets have the same
+variable gives `test-dist` a binary that is already built, and takes `dist` out
+of what the rule needs. The job restores the LLVM and installs the tools as the
+others do, because it makes its own bases. It is again a matrix of 4 parts.
+`SHARD` divides only `session.py`, so each part runs `split.py`, `student.py`
+and `checks.py` whole. The other five targets have the same
 `sc.wasm`, and only the two small programs run on them.
 
 `publish` takes every artifact whose name matches `*-*-*`. It has to name the
 archives by their targets, so that nothing of `engine.yaml` goes to the
 release.
 
-A release took 30 minutes (run 42280578981). It takes about 1 hour and 35
-minutes more, by the same estimates: 45 for the batteries and 50 for `dist`.
+A release took 30 minutes (run 42280578981). It takes about 1 hour and 40
+minutes more, by the same estimates: 45 for the batteries and 55 for `dist`,
+which starts after the slowest target. The time of `student.py` and `checks.py`
+was not measured.
 
 ## 7. What a run uploads when it fails
 
