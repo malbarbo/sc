@@ -162,6 +162,12 @@ scload -L build/sysroot/lib/wasm32-wasip1 in1.so in2.so ...   # then main, if an
   of an undefined function that only a custom section names, as an
   annotation on a declared function does: in a `-shared` link it has
   none, and wasm-ld crashed (§55).
+  `incremental-stmt-location.patch` gives a statement of a cell its place
+  before the parser reads it, for the names of what is local to it.
+  `incremental-c-init.patch` lets a cell in C initialize a variable with
+  a value that is not constant. `incremental-stmt-attrs.patch` gives the
+  function that holds the statements of a cell the attributes of the
+  target, which `setjmp` needs (§78).
   `runtimes.cmake.in` is the toolchain file for libc++ with exceptions.
 - `cuts/` lists what the link leaves out. See [Cuts](#cuts).
 - `scripts/link.py` links the engine from the LLVM libraries and applies the

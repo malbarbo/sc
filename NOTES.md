@@ -5687,3 +5687,44 @@ natively, compiles that call in 1.1 s.
 A compile still cannot be stopped. The ticks of §74 go only in the
 student's code, and the page enables Stop only while a cell runs, so
 4 s of `std::format` on Enter is a wait without a way out.
+
+## 78. The statements of a program, typed in the REPL
+
+`make test-split` cuts a program at its declarations, so the statements stay
+inside their functions. A student types them at the top of a cell, which no
+battery did at scale. This measurement did it with the body of `main`. Of the
+1947 programs of `test-split`, 53 have a `main` that the script cannot cut,
+and 173 already fail as one whole cell. The other 1721 ran in three ways, and
+the output had to be the one of the whole program. The programs that work,
+before and after the changes below:
+
+| The body of `main`    | Before | After |
+| --------------------- | -----: | ----: |
+| one statement a cell  |   1513 |  1653 |
+| all in one cell       |   1517 |  1658 |
+| in one cell, in `{ }` |   1691 |  1698 |
+
+Three causes gave almost all the failures:
+
+- In C, `int n = f();` was an error, because the variable is global there
+  and C wants a constant. A cell now runs the initializer, as in C++
+  (`incremental-c-init.patch`). `sc FILE` keeps the rule of C.
+- A lambda or a local class in a statement could hang the compiler. The
+  mangler uses the place of the statement in their names (§45), and clang
+  can ask for a name before the statement ends, when the statement was still
+  null. `std::sort` with a lambda did it. The parser now sets the place first
+  (`incremental-stmt-location.patch`).
+- `setjmp` in a statement crashed the compiler, because the function that
+  holds the statements did not have the features of the target
+  (`incremental-stmt-attrs.patch`).
+
+A fourth one did not come from this measurement. After `int n = 2;` and
+`static int k = n * 2;`, a later cell printed 0 for `k`. CodeGen leaves an
+unused internal variable for its first use, so the initializer ran after it.
+The session now emits such a variable in its own cell (`emitInternals`).
+
+With one statement a cell, 62 programs still fail to compile. They have `asm`
+with qualifiers, a `goto` from one cell to another, an array of variable
+length at the top, or a `static` or `return` outside a function. Another 6
+compile and print something else. One of them is new, and calls `longjmp` to
+a `setjmp` of an earlier cell, which is undefined behaviour.
