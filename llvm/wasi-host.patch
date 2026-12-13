@@ -195,7 +195,7 @@ index 9fe748981..5c8b94e44 100644
  }
  
 diff --git a/llvm/lib/Support/CrashRecoveryContext.cpp b/llvm/lib/Support/CrashRecoveryContext.cpp
-index 493ba951f..d8afb3b96 100644
+index 493ba951f..a7d6d467f 100644
 --- a/llvm/lib/Support/CrashRecoveryContext.cpp
 +++ b/llvm/lib/Support/CrashRecoveryContext.cpp
 @@ -13,8 +13,15 @@
@@ -224,17 +224,7 @@ index 493ba951f..d8afb3b96 100644
    volatile unsigned Failed : 1;
    unsigned SwitchedThread : 1;
    unsigned ValidJumpBuffer : 1;
-@@ -53,9 +62,7 @@ public:
-   /// Called when the separate crash-recovery thread was finished, to
-   /// indicate that we don't need to clear the thread-local CurrentContext.
-   void setSwitchedThread() {
--#if defined(LLVM_ENABLE_THREADS) && LLVM_ENABLE_THREADS != 0
-     SwitchedThread = true;
--#endif
-   }
- 
-   // If the function ran by the CrashRecoveryContext crashes or fails, then
-@@ -75,9 +82,11 @@ public:
+@@ -75,9 +84,11 @@ public:
  
      CRC->RetCode = RetCode;
  
@@ -246,7 +236,7 @@ index 493ba951f..d8afb3b96 100644
  
      // Otherwise let the caller decide of the outcome of the crash. Currently
      // this occurs when using SEH on Windows with MSVC or clang-cl.
-@@ -335,7 +344,17 @@ static void uninstallExceptionOrSignalHandlers() {
+@@ -335,7 +346,17 @@ static void uninstallExceptionOrSignalHandlers() {
    }
  }
  
@@ -265,7 +255,7 @@ index 493ba951f..d8afb3b96 100644
  
  // Generic POSIX implementation.
  //
-@@ -431,10 +450,12 @@ bool CrashRecoveryContext::RunSafely(function_ref<void()> Fn) {
+@@ -431,10 +452,12 @@ bool CrashRecoveryContext::RunSafely(function_ref<void()> Fn) {
      CrashRecoveryContextImpl *CRCI = new CrashRecoveryContextImpl(this);
      Impl = CRCI;
  
@@ -278,7 +268,7 @@ index 493ba951f..d8afb3b96 100644
    }
  
    Fn();
-@@ -481,7 +502,9 @@ bool CrashRecoveryContext::isCrash(int RetCode) {
+@@ -481,7 +504,9 @@ bool CrashRecoveryContext::isCrash(int RetCode) {
  bool CrashRecoveryContext::throwIfCrash(int RetCode) {
    if (!isCrash(RetCode))
      return false;
