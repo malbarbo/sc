@@ -1,7 +1,7 @@
 # Plan: eight fixes to what the student sees
 
 Status: approved on 2026-12-13, after three reviewers put their corrections
-in the text.
+in the text, and implemented on the same day.
 
 Findings 11, 12, 13, 14, 16, 19, 20 and 21 of the review of 2026-11-07. They
 are one batch because a student can meet most of them, and because two of
@@ -83,7 +83,8 @@ input.
 in that case. The code of an `exit` still wins, because an input that the
 error cut off still runs.
 
-The message does not change. The REPL still ends at the first invalid line, and the lines after it do not run.
+The message does not change. The REPL still ends at the first invalid line, and
+the lines after it do not run.
 
 Test: `not-utf8.c.repl` in `test/checks`, with the two lines above. Without
 the fix it exits 0 at the three levels. On `test/node/sc-rs` the exit code is
@@ -198,24 +199,30 @@ The pack does not have `sanitizer/asan_interface.h`, so only a program that
 declares the function by hand can meet this. It is in the batch because it is
 a small change in a file that the batch already changes.
 
-Test: `unpoison.c` in `test/checks`, whose call is under
-`__has_feature(address_sanitizer)`, since `off` does not have the function.
-It unpoisons 3 bytes of a block of 6 and writes the byte 5, which must work.
-Then it calls the function with the size 0 and the address 7 bytes into the
-block, and writes the byte 6, which must give `heap-buffer-overflow`. The
-second write is also under the `#if`, because at `off` nothing catches it.
+When the region ends at a multiple of 8, the granule after it is outside, and
+the function must not touch it. The signed comparison alone would make that
+granule valid.
+
+Test: `unpoison.c.repl` in `test/checks`. Cells let one file have more than
+one report. It unpoisons 3 bytes of a block of 6 and writes the byte 5, which
+must work. It unpoisons 0 bytes at the byte 7 and writes the byte 6, and it
+unpoisons a whole block of 8 and writes the byte 8. Both must give
+`heap-buffer-overflow`. `off` does not have the function, so the cells that
+call it say `undefined symbol` there.
 
 ## Order and checks
 
 The commits go in this order: the four of `src/` (1 to 4, where 2 also
 changes one match in `wasm/lib.rs`), `wasm/` (5), `engine/` (6), `rt/` (7, 8),
-and one for `NOTES.md`, with the encoding of a file and the exit codes. Each commit brings its tests and the lines of
-`test/checks/expected.txt`. In `docs/review-2026-11-07.md`, each fixed
-finding then names its commit, as the ones before it do.
+and one for `NOTES.md`, with the encoding of a file and the exit codes. Each
+commit brings its tests and the lines of `test/checks/expected.txt`. In
+`docs/review-2026-11-07.md`, each fixed finding then names its commit, as the
+ones before it do.
 
 Before each commit that changes `expected.txt` (1 to 3 and 6 to 8):
-`make test-checks`. Before each commit from 1 to 5, also `make check`, which runs clippy on `wasm/` too, and `make test-proto`.
-After 3 and 4, which change the reader: `make test-ctrl-c`.
+`make test-checks`. Before each commit from 1 to 5, also `make check`, which
+runs clippy on `wasm/` too, and `make test-proto`. After 3 and 4, which change
+the reader: `make test-ctrl-c`.
 
 After all of them, once: `make test`, `make test-session`, `make test-split`,
 `make test-stmts`, `make test-student` and `make test-student-node-rs`.
