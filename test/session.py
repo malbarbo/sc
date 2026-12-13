@@ -10,6 +10,8 @@ usage: session.py [--update] [<engine> [<outdir> [<base summary.json>]]]
 SLICES=ses,seq,crash,mem picks the slices (all); ONLY=<name>,... (or a
 file of names) the results; JOBS sets the parallelism (48); WFLAGS adds warning flags to the
 session's (e.g. -Weverything; then seq- is not checked against expected.txt)
+SHARD=<k>/<n> runs the part k, from 1, of the n parts of the results, and
+compares only its names with the base. seq- is whole in the first part
 
 ses-    each source of the corpus (test/corpuslib.py) as the one cell of a
         session: accepted if and only if it compiles whole (the one-shot
@@ -34,9 +36,9 @@ mem-    1000 small cells, C and C++, each in one session: after the first
 
 Writes <outdir>/<name>.txt and <outdir>/summary.json (ses-, seq- and crash-,
 normalized as the corpus's); with a base summary, lists the results that
-differ from it. Fails if a slice's own check fails. A function the cuts
-removed that the engine calls (scripts/link.py) is a line
-`sc: cut function called: <name>` of the result.
+differ from it or that it does not have. Fails if a slice's own check
+fails. A function the cuts removed that the engine calls (scripts/link.py) is
+a line `sc: cut function called: <name>` of the result.
 """
 import difflib, glob, json, os, re, shutil, statistics, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
@@ -104,6 +106,15 @@ KNOWN.update({f'ses-{k}': v for k, v in JS.items()})
 # 49 s alone, which under 48 jobs passes the 120 s of a replay or not
 SKIP = {C + 'CodeGenCXX_mangle-ms-back-references-pr13207', C + 'CodeGenCXX_pr29160',
         G + 'compile_limits-externdecl'}
+
+
+def shard():
+    """the part of SHARD, from 0, and how many there are"""
+    s = os.environ.get('SHARD') or '1/1'
+    m = re.fullmatch(r'(\d+)/(\d+)', s)
+    if not m or not 1 <= int(m[1]) <= int(m[2]):
+        sys.exit(f'session.py: SHARD={s} is not <k>/<n>, with k from 1 to n')
+    return int(m[1]) - 1, int(m[2])
 
 
 def root(mod=False):
@@ -268,10 +279,20 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     slices = os.environ.get('SLICES', 'ses,seq,crash,mem').split(',')
     only = only_names()
+    part, parts = shard()
     srcs = {}
     for p, runs in sources(R, B):
         srcs[source_name(p, R, B)] = (p, runs)  # the last of a name, as the corpus's results
     srcs = [(p, runs, n) for n, (p, runs) in srcs.items() if n not in SKIP]
+    # the part of a name comes from the sources, because the list of crash-
+    # depends on the base
+    part_of = {n: i % parts for i, n in enumerate(['c', 'cxx'] + [n for _, _, n in srcs])}
+
+    def mine(name):
+        s, n = name.split('-', 1)
+        return (0 if s == 'seq' else part_of.get(n, 0)) == part
+
+    srcs = [s for s in srcs if part_of[s[2]] == part]
     # (name, slice, its argument), the longest first: mem- is 1000 cells in a row
     jobs = []
     if 'mem' in slices:
@@ -285,6 +306,7 @@ def main():
                  for p in sorted(glob.glob(f'{SEQ}/*.c') + glob.glob(f'{SEQ}/*.cpp'))]
     if only:
         jobs = [j for j in jobs if j[0] in only]
+    jobs = [j for j in jobs if mine(j[0])]
     std_pcm(OUT)
     with ThreadPoolExecutor(int(os.environ.get('JOBS', '48'))) as ex:
         rs = list(ex.map(lambda j: (j[0], *j[1](j[0], j[2])), jobs))
@@ -297,7 +319,7 @@ def main():
             print(n, txt.splitlines()[-1])
     # seq-: the expected output, all of them in one file
     got = ''.join(f'== {n}\n{txt}' for n, txt, _ in rs if n.startswith('seq-'))
-    if 'seq' in slices and not W_EXTRA:
+    if 'seq' in slices and not W_EXTRA and part == 0:
         if UPDATE and not only:
             open(f'{SEQ}/expected.txt', 'w').write(got)
         exp = open(f'{SEQ}/expected.txt').read() if os.path.exists(f'{SEQ}/expected.txt') else ''
@@ -313,11 +335,15 @@ def main():
         print('BAD', n)
     if len(ARGS) > 2:
         # the corpus's IGNORE, in each slice, and JS: the base runs on wasmtime
-        base = {}
-        for k, v in json.load(open(ARGS[2])).items():
+        def compared(k):
             s, n = k.split('-', 1)
-            if n not in {*IGNORE, *JS} and (k in only if only else s in slices):
-                base[k] = v
+            return n not in {*IGNORE, *JS} and (k in only if only else s in slices) and mine(k)
+
+        base = {k: v for k, v in json.load(open(ARGS[2])).items() if compared(k)}
+        for k in summary:
+            if k not in base and compared(k):
+                print('NOT IN THE BASE', k)
+                bad.append(k)
         for k in diff(base, summary):
             print('DIFF', k)
             bad.append(k)
