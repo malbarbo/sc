@@ -92,17 +92,10 @@ flags += ['-mexec-model=reactor', '-lc-printscan-long-double'] + [f'-Wl,--export
 archives = [t for t in shlex.split(ninja_cmd('bin/lld')) if t.startswith('lib/liblld') and t.endswith('.a')]
 archives = list(dict.fromkeys(archives + [t for t in toks if t.endswith('.a')]))
 
-
-def cached(path):
-    """the JSON of path, or {} if the LLVM build is newer"""
-    if not os.path.exists(path) or os.path.getmtime(path) < os.path.getmtime(f'{WB}/build.ninja'):
-        return {}
-    return json.load(open(path))
-
-
 # archive members, from the ninja rule that builds each archive
 mfile = f'{B}/link-members.json'
-members = cached(mfile)
+old = not os.path.exists(mfile) or os.path.getmtime(mfile) < os.path.getmtime(f'{WB}/build.ninja')
+members = {} if old else json.load(open(mfile))
 for a in archives:
     if a not in members:
         members[a] = shlex.split(re.split(r' D?qc ', ninja_cmd(a), maxsplit=1)[1].split(' && ')[0])[1:]
@@ -299,22 +292,26 @@ for l in open(f'{d}/engine.map'):
     elif ind == 16 and cur:
         linked.setdefault(rest, cur)
 
-# global functions of the selected objects (mangled, demangled)
+# global functions of the selected objects (mangled, demangled), each object
+# with its date
 nmfile = f'{B}/link-nm.json'
-nm = cached(nmfile)
+nm = json.load(open(nmfile)) if os.path.exists(nmfile) else {}
 objs = {o for o in linked.values() if o.endswith('.obj') and any(r.search(o) for r in objre)}
 objs |= {o for s, o in linked.items() if o.endswith('.obj') and any(r.search(s) for r in symre + noopre)}
-for o in sorted(objs - nm.keys()):
+for o in sorted(objs):
     p = o if o.startswith('/') else f'{WB}/{o}'
+    date = os.path.getmtime(p)
+    if nm.get(o, [])[:1] == [date]:
+        continue
     r = sh([f'{W}/bin/llvm-nm', '--defined-only', '-g', p])
     # only strong definitions: --wrap of a weak one leaves __real_ undefined
     mangled = [x.split()[-1] for x in r.stdout.splitlines() if x.split()[1:2] == ['T']]
     dem = subprocess.run([f'{W}/bin/llvm-cxxfilt'], input='\n'.join(mangled), capture_output=True, text=True).stdout.splitlines()
-    nm[o] = list(zip(mangled, dem))
+    nm[o] = date, list(zip(mangled, dem))
 json.dump(nm, open(nmfile, 'w'))
 noops, cands = {}, {}
 for o in sorted(objs):
-    for mg, dm in nm[o]:
+    for mg, dm in nm[o][1]:
         if dm not in linked or mg.startswith('__wrap_'):
             continue
         if any(r.search(dm) for r in noopre) and dm not in noopkeep:
