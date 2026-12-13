@@ -204,10 +204,10 @@ nothing. So the steps are tested together, on a branch that the user lets me
 push, with a run of `release.yaml`. When every job passes, the steps go to
 `main` as the commits above, and the first push tests the paths of section 5.
 
-## 9. Open decisions
+## 9. Decisions
 
-1. Run on every push to `main` that touches the paths of section 5, or only
-   once a day and before a release. The plan proposes every push.
+1. Decided on 2026-12-13: it runs on every push to `main` that touches the paths
+   of section 5.
 2. Whether a change is done, in the terms of `AGENTS.md`, when the quick tests
    pass on the developer's machine and the long ones in the CI. The plan
    proposes so. `main` can then be red for an hour or more before anyone sees
