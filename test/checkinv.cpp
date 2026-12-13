@@ -13,6 +13,7 @@
 #include "clang/Frontend/CompilerInstance.h"
 #include "clang/Lex/Preprocessor.h"
 #include "llvm/Support/VirtualFileSystem.h"
+#include <algorithm>
 #include <set>
 extern "C" void LLVMInitializeWebAssemblyTargetInfo();
 
@@ -46,12 +47,24 @@ int main(int argc, const char **argv) {
   scBuildInvocation(Mine, O);
   if (Incremental)
     scIncremental(Mine);
+  // the order of the -mllvm options has no effect
+  for (CompilerInvocation *I : {&Parsed, &Mine})
+    llvm::sort(I->getFrontendOpts().LLVMArgs);
   auto A = gen(Parsed), B = gen(Mine);
-  std::multiset<std::string> SA(A.begin(), A.end()), SB(B.begin(), B.end());
   int diffs = 0;
-  // compare as sequences of (flag [value]) tokens: print tokens missing on either side
-  for (auto &x : SA) if (!SB.count(x)) { llvm::outs() << "parser only: " << x << "\n"; ++diffs; }
-  for (auto &x : SB) if (!SA.count(x)) { llvm::outs() << "sc only:     " << x << "\n"; ++diffs; }
+  // both come from one generator, so equal options give equal sequences
+  auto [DA, DB] = std::mismatch(A.begin(), A.end(), B.begin(), B.end());
+  if (DA != A.end() || DB != B.end()) {
+    auto rest = [](const char *Who, auto P, auto End) {
+      llvm::outs() << Who << " from the first difference:";
+      for (; P != End; ++P)
+        llvm::outs() << " " << *P;
+      llvm::outs() << "\n";
+    };
+    rest("parser", DA, A.end());
+    rest("sc", DB, B.end());
+    ++diffs;
+  }
   // language options field by field: some are never written on the command line
   const LangOptions &LA = Parsed.getLangOpts(), &LB = Mine.getLangOpts();
 #define LANGOPT(Name, Bits, Default, Compatibility, Description)                  \
