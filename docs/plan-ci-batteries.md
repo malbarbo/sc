@@ -1,7 +1,8 @@
 # Plan: the batteries in the CI
 
 Status: reviewed on 2026-12-13 by four reviewers, who put their corrections in
-the text. It waits for the user's approval.
+the text. Approved by the user on the same day. The work started after
+`195c8da`.
 
 The CI runs none of the batteries that need the engine. `ci.yaml` runs clippy
 and the tests of the loader, and `release.yaml` builds its own `sc.wasm` and
@@ -197,12 +198,12 @@ Each step is a commit.
 8. `AGENTS.md`, `README.md` and `NOTES.md`: what the CI runs, with the
    measured times.
 
-GitHub runs a workflow by hand only when its file is on the default branch, so
-`engine.yaml` cannot start by itself on a branch. `release.yaml` is on `main`,
-and a run by hand of it on the branch uses the branch's files and publishes
-nothing. So the steps are tested together, on a branch that the user lets me
-push, with a run of `release.yaml`. When every job passes, the steps go to
-`main` as the commits above, and the first push tests the paths of section 5.
+GitHub runs a workflow by hand only when its file is on the default branch, and
+a workflow is tested only by running it. The user chose to push the steps to
+`main` as they are ready, with no test branch. `engine.yaml` goes first, and
+its push tests the paths of section 5. A fix of a step is another commit. The
+steps of the release are tested with runs of `release.yaml` by hand, which
+publish nothing.
 
 ## 9. Decisions
 
@@ -213,3 +214,5 @@ push, with a run of `release.yaml`. When every job passes, the steps go to
    pass on the developer's machine. The long batteries run in the CI after the
    push, and a failure there is fixed in another commit. `main` can be red for
    about an hour. The rule changes in step 8, when the CI runs the batteries.
+3. Decided on 2026-12-13: the steps go straight to `main`, and not through a
+   test branch. `main` can be red while the workflows are being fixed.
