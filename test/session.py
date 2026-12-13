@@ -292,7 +292,6 @@ def main():
         s, n = name.split('-', 1)
         return (0 if s == 'seq' else part_of.get(n, 0)) == part
 
-    srcs = [s for s in srcs if part_of[s[2]] == part]
     # (name, slice, its argument), the longest first: mem- is 1000 cells in a row
     jobs = []
     if 'mem' in slices:
