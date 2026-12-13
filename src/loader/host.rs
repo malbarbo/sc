@@ -5,7 +5,7 @@
 //! - `wasm_instantiate(bytes, len, imports, n, out) -> status`: `imports`
 //!   are `n` [`Slot`]s, one for each import of the module in its order; the
 //!   host writes the handle of a global it made back into its slot, and the
-//!   instance into `*out`;
+//!   instance into `*out`. When it fails, it keeps none of the globals;
 //! - `wasm_export(inst, name, len) -> handle`, 0 if nothing; `inst` 0 is
 //!   the module that imports the primitives (sc.wasm itself);
 //! - `wasm_call(func, sig, sig_len, vals) -> status`, as [`Runtime::call`];

@@ -142,6 +142,7 @@ export function wasmApi(wasi) {
       let own = null; // the instance, whose memory a WASI of its own reads
       const lazy = (name) => (...a) => wasiOn(own.exports.memory)[name](...a);
       const imports = {};
+      const globals = []; // each slot's index with the global made for it
       for (const [k, d] of decl.entries()) {
         const [kind, value] = slot(k);
         let x;
@@ -152,7 +153,7 @@ export function wasmApi(wasi) {
         } else if (kind === 1) x = get(value);
         else {
           x = new WebAssembly.Global({ value: 'i32', mutable: kind === 3 }, value);
-          v.setInt32(slots + 8 * k + 4, put(x), true);
+          globals.push([k, x]);
         }
         if (x === undefined) {
           error = `${d.module}.${d.name}: ${kind ? `no handle ${value}` : 'no default'}`;
@@ -167,7 +168,9 @@ export function wasmApi(wasi) {
       }
       try {
         own = new WebAssembly.Instance(module, imports);
-        view().setUint32(out, put(own), true);
+        const w = view();
+        for (const [k, x] of globals) w.setInt32(slots + 8 * k + 4, put(x), true);
+        w.setUint32(out, put(own), true);
         return OK;
       } catch (e) {
         const [st, d] = failure(e);
