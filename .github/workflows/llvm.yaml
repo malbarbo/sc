@@ -22,7 +22,9 @@ on:
         value: ${{ jobs.native.outputs.key }}
 
 jobs:
-  # clang, wasm-ld and the tablegens, for the host
+  # clang, wasm-ld and the tablegens, for the host, and the libraries and the
+  # generated headers of clang, for make checkinv. Every step that restores
+  # this cache names the same paths, because they are part of its version
   native:
     name: LLVM (native tools)
     runs-on: ubuntu-24.04
@@ -42,7 +44,10 @@ jobs:
         with:
           path: |
             build/native/bin
+            build/native/include
+            build/native/lib/*.a
             build/native/lib/clang
+            build/native/tools/clang/include
           key: llvm-native-${{ steps.key.outputs.key }}
 
       - name: Install the build tools
@@ -58,7 +63,10 @@ jobs:
         with:
           path: |
             build/native/bin
+            build/native/include
+            build/native/lib/*.a
             build/native/lib/clang
+            build/native/tools/clang/include
           key: llvm-native-${{ steps.key.outputs.key }}
 
   # clang and lld as wasm32-wasip1 libraries. The engine's link (scripts/
@@ -85,7 +93,10 @@ jobs:
         with:
           path: |
             build/native/bin
+            build/native/include
+            build/native/lib/*.a
             build/native/lib/clang
+            build/native/tools/clang/include
           key: llvm-native-${{ needs.native.outputs.key }}
           fail-on-cache-miss: true
 

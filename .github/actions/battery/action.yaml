@@ -27,7 +27,10 @@ runs:
       with:
         path: |
           build/native/bin
+          build/native/include
+          build/native/lib/*.a
           build/native/lib/clang
+          build/native/tools/clang/include
         key: llvm-native-${{ inputs.key }}
         fail-on-cache-miss: true
 
@@ -47,12 +50,13 @@ runs:
         node-version: 24
 
     # The versions of the developer's machine. apt's binaryen is too old for
-    # exnref. llvm has llvm-strip, and squashfs-tools makes the pack
+    # exnref. llvm has llvm-strip, squashfs-tools makes the pack, and checkinv
+    # needs clang
     - name: Install the build tools
       shell: bash
       run: |
         sudo apt-get update -q
-        sudo apt-get install -qy ninja-build cmake squashfs-tools llvm
+        sudo apt-get install -qy clang ninja-build cmake squashfs-tools llvm
         get() { curl -sSfL "https://github.com/$1" | tar "x$2f" - -C "$RUNNER_TEMP"; }
         get bytecodealliance/wasm-tools/releases/download/v1.220.0/wasm-tools-1.220.0-x86_64-linux.tar.gz z
         get WebAssembly/binaryen/releases/download/version_132/binaryen-version_132-x86_64-linux.tar.gz z

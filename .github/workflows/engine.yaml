@@ -59,7 +59,7 @@ jobs:
         id: battery
         with:
           key: ${{ needs.llvm.outputs.key }}
-          make: sc-deps
+          make: sc-deps checkinv
           name: engine
 
       - uses: actions/upload-artifact@v7
