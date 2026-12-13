@@ -38,6 +38,10 @@ on:
         description: Run test-warn and test-session-warn too
         type: boolean
         default: false
+    outputs:
+      key:
+        description: The key of the LLVM caches
+        value: ${{ jobs.llvm.outputs.key }}
 
 permissions:
   contents: read
