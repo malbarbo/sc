@@ -2,9 +2,9 @@ name: release
 
 # sc for each target, as sgleam's release: an archive with sc and its
 # sha256, which the binary must run before a tag's draft release gets it.
-# sc embeds sc.wasm and its pack, which are the same for every target: one
-# job builds them on the LLVM of llvm.yaml (its cache), and each target's
-# job compiles sc around them.
+# sc embeds sc.wasm and its pack, which are the same for every target.
+# engine.yaml builds them and runs the batteries, and each target's job
+# compiles sc around them.
 
 on:
   push:
@@ -16,69 +16,9 @@ permissions:
   contents: write
 
 jobs:
-  llvm:
-    uses: ./.github/workflows/llvm.yaml
-
-  # build/sc.wasm, build/pack/repl and the libraries of the pack: what
-  # build.rs embeds, besides what it compiles for the target
+  # sc-deps, what build.rs embeds, and the batteries that its sc.wasm passed
   engine:
-    name: Build sc.wasm
-    needs: llvm
-    runs-on: ubuntu-24.04
-
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/cache/restore@v6
-        with:
-          path: |
-            build/native/bin
-            build/native/lib/clang
-          key: llvm-native-${{ needs.llvm.outputs.key }}
-          fail-on-cache-miss: true
-
-      - uses: actions/cache/restore@v6
-        with:
-          path: build/wasm
-          key: llvm-wasm-${{ needs.llvm.outputs.key }}
-          fail-on-cache-miss: true
-
-      - uses: dtolnay/rust-toolchain@v1
-        with:
-          toolchain: 1.100.1
-          target: wasm32-wasip1
-
-      # binaryen and wasm-tools of the developer's machine (apt's binaryen is
-      # too old for exnref); mksquashfs for the pack
-      - name: Install the build tools
-        run: |
-          sudo apt-get install -y ninja-build cmake squashfs-tools
-          curl -sSL https://github.com/bytecodealliance/wasm-tools/releases/download/v1.220.0/wasm-tools-1.220.0-x86_64-linux.tar.gz \
-            | tar xzf - -C "$RUNNER_TEMP"
-          echo "$RUNNER_TEMP/wasm-tools-1.220.0-x86_64-linux" >> "$GITHUB_PATH"
-          curl -sSL https://github.com/WebAssembly/binaryen/releases/download/version_132/binaryen-version_132-x86_64-linux.tar.gz \
-            | tar xzf - -C "$RUNNER_TEMP"
-          echo "$RUNNER_TEMP/binaryen-version_132/bin" >> "$GITHUB_PATH"
-
-      # the LLVM sources, for the engine's headers (only the cache has the
-      # rules that need them as order-only)
-      - name: Build
-        run: |
-          make build/src/llvm/CMakeLists.txt
-          make sc-deps
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: sc-deps
-          path: |
-            build/sc.wasm
-            build/pack/repl
-            build/sysroot/lib/wasm32-wasip1/libc.so
-            build/sysroot/lib/wasm32-wasip1/libc++.so
-            build/sysroot/lib/wasm32-wasip1/libc++abi.so
-            build/sysroot/lib/wasm32-wasip1/libsc_rt.so
-            build/sysroot/lib/wasm32-wasip1/libsetjmp.so
-          if-no-files-found: error
+    uses: ./.github/workflows/engine.yaml
 
   build:
     name: Build (${{ matrix.os }} / ${{ matrix.target }})
@@ -219,7 +159,7 @@ jobs:
       - name: Collect every archive
         uses: actions/download-artifact@v8
         with:
-          pattern: '*-*-*'
+          pattern: '{x86_64,aarch64}-*'
           path: dist
           merge-multiple: true
 
