@@ -16,7 +16,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use crate::platform::Shell;
-use sc::repl::{Enter, INDENT};
+use sc::repl::{split, Enter, INDENT};
 
 
 pub struct ReplReader {
@@ -330,7 +330,7 @@ fn highlight(input: &str, t: &Palette) -> String {
     };
     // a command is the first word of the input
     let start = chars.iter().take_while(|c| c.is_whitespace()).count();
-    if chars.get(start) == Some(&':') {
+    if split(input).is_some() {
         let end = start + chars[start..].iter().take_while(|c| !c.is_whitespace()).count();
         out.extend(&chars[..start]);
         paint(&mut out, t.command, &chars[start..end]);
@@ -405,4 +405,29 @@ fn highlight(input: &str, t: &Palette) -> String {
         };
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn painted(s: &str) -> String {
+        highlight(s, &ONE_LIGHT)
+    }
+
+    /// `::name` is code, with the colours it has without the `::`.
+    #[test]
+    fn global_name() {
+        for before in ["::", "  ::", "\n::", "::std::"] {
+            assert_eq!(painted(&format!("{before}f(1)")), before.to_string() + &painted("f(1)"));
+        }
+    }
+
+    #[test]
+    fn commands() {
+        let command = |s: &str| format!("{}{s}{RESET}", ONE_LIGHT.command);
+        assert_eq!(painted(":"), command(":"));
+        assert_eq!(painted(" :quit 1"), format!(" {} 1", command(":quit")));
+        assert_eq!(painted(":type ::f(1)"), format!("{} ::{}", command(":type"), painted("f(1)")));
+    }
 }
