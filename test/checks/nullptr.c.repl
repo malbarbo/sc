@@ -1,0 +1,7 @@
+#include <stddef.h>
+#include <stdio.h>
+nullptr_t f(void) { puts("f ran"); return nullptr; }
+f()
+nullptr_t p = f();
+p
+nullptr

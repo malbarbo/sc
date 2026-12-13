@@ -240,11 +240,14 @@ static Expr *show(Sema &S, Expr *E) {
   Expr *Type = StringLiteral::Create(C, Name, StringLiteralKind::Ordinary, false,
                                      C.getStringLiteralArrayType(C.CharTy, Name.size()), Loc);
   Expr *KindE = IntegerLiteral::Create(C, llvm::APInt(C.getIntWidth(C.IntTy), Kind), C.IntTy, Loc);
-  // nullptr does not convert to an integer in C
-  ExprResult V = Kind == SC_SHOW_NULLPTR
-                     ? IntegerLiteral::Create(C, llvm::APInt(C.getIntWidth(C.LongLongTy), 0), C.LongLongTy, Loc)
-                     : S.BuildCStyleCastExpr(Loc, C.getTrivialTypeSourceInfo(Float ? C.DoubleTy : C.LongLongTy, Loc),
-                                             Loc, E);
+  auto Cast = [&](QualType To, Expr *V) {
+    return S.BuildCStyleCastExpr(Loc, C.getTrivialTypeSourceInfo(To, Loc), Loc, V);
+  };
+  ExprResult V = E;
+  if (Kind == SC_SHOW_NULLPTR) // C converts nullptr_t to a pointer, not to an integer
+    V = Cast(C.VoidPtrTy, E);
+  if (!V.isInvalid())
+    V = Cast(Float ? C.DoubleTy : C.LongLongTy, V.get());
   if (Fn.isInvalid() || V.isInvalid())
     return nullptr;
   Expr *Args[] = {Type, KindE, V.get()};

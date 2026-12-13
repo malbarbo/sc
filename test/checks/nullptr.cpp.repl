@@ -1,0 +1,9 @@
+#include <cstddef>
+#include <cstdio>
+std::nullptr_t f() { puts("f ran"); return nullptr; }
+f()
+struct T { ~T() { puts("~T ran"); } std::nullptr_t g() { puts("g ran"); return nullptr; } };
+T().g()
+std::nullptr_t p;
+p
+nullptr

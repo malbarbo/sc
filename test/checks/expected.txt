@@ -456,6 +456,48 @@ error: member access within null pointer of type 'struct node'
 == null.c strict exit=134
 error: member access within null pointer of type 'struct node'
     at main (null.c:11:26)
+== nullptr.c.repl off exit=0
+f ran
+(nullptr_t) nullptr
+f ran
+(nullptr_t) nullptr
+(nullptr_t) nullptr
+== nullptr.c.repl on exit=0
+f ran
+(nullptr_t) nullptr
+f ran
+(nullptr_t) nullptr
+(nullptr_t) nullptr
+== nullptr.c.repl strict exit=0
+f ran
+(nullptr_t) nullptr
+f ran
+(nullptr_t) nullptr
+(nullptr_t) nullptr
+== nullptr.cpp.repl off exit=0
+f ran
+(std::nullptr_t) nullptr
+g ran
+~T ran
+(std::nullptr_t) nullptr
+(std::nullptr_t) nullptr
+(std::nullptr_t) nullptr
+== nullptr.cpp.repl on exit=0
+f ran
+(std::nullptr_t) nullptr
+g ran
+~T ran
+(std::nullptr_t) nullptr
+(std::nullptr_t) nullptr
+(std::nullptr_t) nullptr
+== nullptr.cpp.repl strict exit=0
+f ran
+(std::nullptr_t) nullptr
+g ran
+~T ran
+(std::nullptr_t) nullptr
+(std::nullptr_t) nullptr
+(std::nullptr_t) nullptr
 == optional.cpp off exit=0
 0
 == optional.cpp on exit=134
