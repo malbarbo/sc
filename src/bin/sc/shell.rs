@@ -17,7 +17,8 @@ pub fn welcome_message(lang: Lang, safety: Safety) -> String {
 }
 
 /// The REPL until the end of the input, `:quit` or an `exit`. Returns the
-/// code of the `exit`, else 1 if the last input failed, else 0.
+/// code of the `exit`, else 1 if the last input or the read of it failed,
+/// else 0.
 pub fn run(repl: Repl) -> Result<i32> {
     let theme = Arc::new(Mutex::new(config::load().theme));
     let mut shell = Shell::new(repl);
@@ -36,6 +37,9 @@ pub fn run(repl: Repl) -> Result<i32> {
         }
         reader.set_completions(s.completions());
         reader.set_theme(*theme.lock().unwrap());
+    }
+    if reader.failed() {
+        status = 1;
     }
     let exit_status = shell.lock().unwrap().exit_status();
     Ok(exit_status.unwrap_or(status))

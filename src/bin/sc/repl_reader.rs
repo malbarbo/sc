@@ -23,6 +23,7 @@ pub struct ReplReader {
     // `next` takes the editor to read and gives it back, except on the read
     // that ends the session, which is how the iteration stops.
     editor: Option<Editor<InputHelper, FileHistory>>,
+    failed: bool,
 }
 
 /// Whether `stream` takes colour: <https://no-color.org>, and `FORCE_COLOR`
@@ -52,7 +53,12 @@ impl ReplReader {
         if let Some(history) = history_path() {
             let _ = editor.load_history(&history);
         }
-        Ok(ReplReader { editor: Some(editor) })
+        Ok(ReplReader { editor: Some(editor), failed: false })
+    }
+
+    /// Returns `true` if an error ended the input, `false` otherwise.
+    pub fn failed(&self) -> bool {
+        self.failed
     }
 
     /// The names Tab offers, which grow with every cell.
@@ -107,6 +113,7 @@ impl Iterator for ReplReader {
             Err(err) => {
                 if !matches!(err, ReadlineError::Eof) {
                     eprintln!("Error: {err}");
+                    self.failed = true;
                 }
                 save_history(&mut editor);
                 // an input the end of the file cut off still runs: the user

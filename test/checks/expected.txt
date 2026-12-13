@@ -420,6 +420,12 @@ error: stack overflow (infinite recursion?)
     at even (mutual.c:5:39)
     (the 2 frames above, N times)
     at main (mutual.c:7:25)
+== not-utf8.c.repl off exit=1
+Error: stream did not contain valid UTF-8
+== not-utf8.c.repl on exit=1
+Error: stream did not contain valid UTF-8
+== not-utf8.c.repl strict exit=1
+Error: stream did not contain valid UTF-8
 == null-file.c off exit=134
 error: call through a null function pointer
     in __uflow
