@@ -1,0 +1,5 @@
+# The workflows name the same version, to install each target's std in it
+[toolchain]
+channel = "1.100.1"
+components = ["clippy"]
+targets = ["wasm32-wasip1"]

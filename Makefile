@@ -33,7 +33,7 @@ WASM_OPTS := -DCMAKE_TOOLCHAIN_FILE=$(CURDIR)/$(B)/Toolchain-WASI-LLVM.cmake -DL
 # the Rust crate (Cargo.toml): sc and scload in build/cargo, where cargo
 # build puts them too (.cargo/config.toml)
 CARGO := --locked
-RUST := Cargo.toml Cargo.lock build.rs $(shell find src -name '*.rs') engine/sc.h
+RUST := rust-toolchain.toml Cargo.toml Cargo.lock build.rs $(shell find src -name '*.rs') engine/sc.h
 SCLOAD := $(B)/cargo/release/scload
 SC_REPL := $(B)/cargo/release/sc
 # what the sc binaries embed (build.rs, docs/plan-repl.md §5.4): sc.wasm, and

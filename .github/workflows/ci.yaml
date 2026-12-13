@@ -21,7 +21,7 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@v1
         with:
-          toolchain: stable
+          toolchain: 1.100.1
           components: clippy
           target: wasm32-wasip1
 
@@ -37,7 +37,7 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@v1
         with:
-          toolchain: stable
+          toolchain: 1.100.1
           target: wasm32-wasip1
 
       # The Rust that sc.wasm links (wasm/): the loader and the REPL on
@@ -84,7 +84,7 @@ jobs:
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@v1
         with:
-          toolchain: stable
+          toolchain: 1.100.1
           components: clippy
           target: ${{ matrix.target }}
 
