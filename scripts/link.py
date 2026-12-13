@@ -92,9 +92,17 @@ flags += ['-mexec-model=reactor', '-lc-printscan-long-double'] + [f'-Wl,--export
 archives = [t for t in shlex.split(ninja_cmd('bin/lld')) if t.startswith('lib/liblld') and t.endswith('.a')]
 archives = list(dict.fromkeys(archives + [t for t in toks if t.endswith('.a')]))
 
+
+def cached(path):
+    """the JSON of path, or {} if the LLVM build is newer"""
+    if not os.path.exists(path) or os.path.getmtime(path) < os.path.getmtime(f'{WB}/build.ninja'):
+        return {}
+    return json.load(open(path))
+
+
 # archive members, from the ninja rule that builds each archive
 mfile = f'{B}/link-members.json'
-members = json.load(open(mfile)) if os.path.exists(mfile) else {}
+members = cached(mfile)
 for a in archives:
     if a not in members:
         members[a] = shlex.split(re.split(r' D?qc ', ninja_cmd(a), maxsplit=1)[1].split(' && ')[0])[1:]
@@ -293,7 +301,7 @@ for l in open(f'{d}/engine.map'):
 
 # global functions of the selected objects (mangled, demangled)
 nmfile = f'{B}/link-nm.json'
-nm = json.load(open(nmfile)) if os.path.exists(nmfile) else {}
+nm = cached(nmfile)
 objs = {o for o in linked.values() if o.endswith('.obj') and any(r.search(o) for r in objre)}
 objs |= {o for s, o in linked.items() if o.endswith('.obj') and any(r.search(s) for r in symre + noopre)}
 for o in sorted(objs - nm.keys()):
