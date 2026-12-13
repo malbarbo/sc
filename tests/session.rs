@@ -122,10 +122,11 @@ fn limits() {
     assert_eq!(r.len(), 4);
 
     let mut r = repl(true);
-    r.limit(Limits { timeout: None, memory: Some(1) });
+    // enough for the copy: without it, the cell that stops is Lost
+    r.limit(Limits { timeout: None, memory: Some(32 << 20) });
     let a = r.cell(b"#include <regex>").unwrap();
     assert_eq!(a.status, CellStatus::Error);
-    assert!(a.diags.contains("the compiler took more than 0 MB"), "{a:?}");
+    assert!(a.diags.contains("the compiler took more than 32 MB"), "{a:?}");
 }
 
 /// A session above the memory limit asks for a replay. The replayed one, which
