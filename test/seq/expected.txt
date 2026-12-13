@@ -138,6 +138,16 @@ run exit=0
 repl exit=0
 42 7
 run exit=0
+== seq-setjmp
+== c001.c ok
+== c002.c ok
+== c003.c ok
+== c004.c ok
+repl exit=0
+first
+again
+main
+run exit=0
 == seq-static-init
 == c001.cpp ok
 == c002.cpp ok

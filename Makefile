@@ -69,7 +69,7 @@ $(B)/src/llvm/CMakeLists.txt:
 	  $(CURDIR)/llvm/incremental-anon-namespace.patch $(CURDIR)/llvm/incremental-input-end.patch \
 	  $(CURDIR)/llvm/incremental-access.patch $(CURDIR)/llvm/incremental-remove-decl.patch $(CURDIR)/llvm/lld-files.patch \
 	  $(CURDIR)/llvm/lld-undef-index.patch $(CURDIR)/llvm/incremental-stmt-location.patch \
-	  $(CURDIR)/llvm/incremental-c-init.patch
+	  $(CURDIR)/llvm/incremental-c-init.patch $(CURDIR)/llvm/incremental-stmt-attrs.patch
 
 $(B)/c-testsuite/.git:
 	git init -q $(B)/c-testsuite && cd $(B)/c-testsuite \

@@ -1,0 +1,16 @@
+diff --git a/clang/lib/CodeGen/CodeGenModule.cpp b/clang/lib/CodeGen/CodeGenModule.cpp
+index 8d97b3539..4478f3e92 100644
+--- a/clang/lib/CodeGen/CodeGenModule.cpp
++++ b/clang/lib/CodeGen/CodeGenModule.cpp
+@@ -7910,8 +7910,9 @@ void CodeGenModule::EmitTopLevelStmt(const TopLevelStmtDecl *D) {
+     const CGFunctionInfo &FnInfo =
+         getTypes().arrangeBuiltinFunctionDeclaration(RetTy, Args);
+     llvm::FunctionType *FnTy = getTypes().GetFunctionType(FnInfo);
+-    llvm::Function *Fn = llvm::Function::Create(
+-        FnTy, llvm::GlobalValue::InternalLinkage, Name, &getModule());
++    // With the attributes of an initializer: setjmp needs the target's
++    llvm::Function *Fn = CreateGlobalInitOrCleanUpFunction(
++        FnTy, Name, FnInfo, D->getBeginLoc());
+ 
+     CurCGF.reset(new CodeGenFunction(*this));
+     GlobalTopLevelStmtBlockInFlight.second = D;
