@@ -208,7 +208,8 @@ push, with a run of `release.yaml`. When every job passes, the steps go to
 
 1. Decided on 2026-12-13: it runs on every push to `main` that touches the paths
    of section 5.
-2. Whether a change is done, in the terms of `AGENTS.md`, when the quick tests
-   pass on the developer's machine and the long ones in the CI. The plan
-   proposes so. `main` can then be red for an hour or more before anyone sees
-   it.
+2. Decided on 2026-12-13: a change to the engine or the cuts is done, in the
+   terms of `AGENTS.md`, when the quick tests and those that cover the change
+   pass on the developer's machine. The long batteries run in the CI after the
+   push, and a failure there is fixed in another commit. `main` can be red for
+   about an hour. The rule changes in step 8, when the CI runs the batteries.
