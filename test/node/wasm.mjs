@@ -47,7 +47,7 @@ export function wasmApi(wasi) {
   let exit = null; // the code of a proc_exit
   const stacks = [];
   const ids = new Map();
-  const wasis = new Map(); // memory: its WASI functions
+  const wasis = new WeakMap(); // memory: its WASI functions
   const unreachable = new WebAssembly.Instance(new WebAssembly.Module(new Uint8Array([
     0, 0x61, 0x73, 0x6d, 1, 0, 0, 0, 1, 4, 1, 0x60, 0, 0, 3, 2, 1, 0, 7, 5, 1, 1, 0x66, 0, 0, 10, 5, 1, 3, 0, 0, 0x0b,
   ]))).exports.f;
