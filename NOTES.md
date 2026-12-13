@@ -5758,3 +5758,19 @@ What this does not cover:
 - A machine that never had this repository was not tested. The new clone used
   the Nix and the Rust of a machine that has it.
 - The CI does not use the flake.
+
+## 80. A source file that is not UTF-8, and the exit codes
+
+`sc` refuses a source file that is not valid UTF-8, with the line of the
+first invalid byte. gcc and clang accept a file in Windows-1252. Two ways to
+accept it here were discarded. A conversion to UTF-8 gives the program another
+result than gcc gives: `sizeof "ação"` is 7 and not 5, and `'ç'` is an error.
+The bytes as they are print wrong accents on a UTF-8 terminal. On a Windows
+console whose code page is not UTF-8, Rust's standard library refuses to write
+them, which a small program on Wine showed at code page 850.
+
+`sc FILE` exits with 1 when the file does not compile, and with 134 when an
+error stops its code. That holds for `main` and for what runs before it, such
+as a global constructor. Until this change, a trap before `main` gave 1. The
+code of an `exit` stays, and a leak at `strict` turns a 0 into a 1. The REPL
+exits with 1 if the last input failed or if the read of the input failed.
