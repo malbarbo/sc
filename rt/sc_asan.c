@@ -243,6 +243,8 @@ static _Noreturn void access_error(uintptr_t a, uintptr_t n, int write, uintptr_
   case HEAP_LEFT: case HEAP_RIGHT: case FREED: case CONTAINER: {
     Block *blk = block_near(bad, k, &user, 1 << 20);
     if (!blk) break;
+    // the last granule of a block has the kind of the redzone after it
+    if (k == HEAP_RIGHT && bad < user + blk->size) k = CONTAINER;
     if (k == CONTAINER)
       format(msg, sizeof msg, "container-overflow: %s, past the size of a container (std::vector or std::deque)",
                acc);

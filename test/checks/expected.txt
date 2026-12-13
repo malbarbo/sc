@@ -887,6 +887,18 @@ error: stack-use-after-scope: read of 4 bytes of the variable 'x', after its sco
 == use-after-scope.c strict exit=134
 error: stack-use-after-scope: read of 4 bytes of the variable 'x', after its scope ended
     at main (use-after-scope.c:9:20)
+== vector-end.cpp off exit=0
+4
+== vector-end.cpp on exit=134
+error: container-overflow: read of 4 bytes, past the size of a container (std::vector or std::deque)
+    at main (vector-end.cpp:10:14)
+the block was allocated
+    at main (vector-end.cpp:7:11)
+== vector-end.cpp strict exit=134
+error: container-overflow: read of 4 bytes, past the size of a container (std::vector or std::deque)
+    at main (vector-end.cpp:10:14)
+the block was allocated
+    at main (vector-end.cpp:7:11)
 == vector-index.cpp off exit=0
 0
 == vector-index.cpp on exit=134
