@@ -1,8 +1,9 @@
 # Plan: the batteries in the CI
 
 Status: reviewed on 2026-12-13 by four reviewers, who put their corrections in
-the text. Approved by the user on the same day. The work started after
-`195c8da`.
+the text. Approved by the user on the same day, and implemented on 2026-12-14
+in the commits after `195c8da`. `NOTES.md` §83 has the measured times, which are
+longer than the estimates below.
 
 The CI runs none of the batteries that need the engine. `ci.yaml` runs clippy
 and the tests of the loader, and `release.yaml` builds its own `sc.wasm` and
@@ -106,8 +107,8 @@ Node 24, binaryen 132 and wasm-tools 1.220.0. It also installs apt's `llvm` for
 `llvm-strip`, which the x64 image lacks. `JOBS` is the number of processors,
 because the scripts run 48 jobs by default and a program of `test-split` has a
 limit of 20 seconds. The matrix has `fail-fast: false`, because a part that
-fails would cancel the others, and each job has a `timeout-minutes` of twice
-its time. `engine.yaml` asks only for `contents: read`, because `release.yaml`
+fails would cancel the others. The batteries have a `timeout-minutes` of 150,
+and the longest one took 88. `engine.yaml` asks only for `contents: read`, because `release.yaml`
 gives its jobs the right to write.
 
 With the estimates above a run takes about 50 minutes: 10 for the build, a

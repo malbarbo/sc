@@ -5810,7 +5810,13 @@ same counts as on the developer's machine, in 59 minutes:
 | `session`, 4 parts | 36 to 58 min |
 
 The runners differ in speed. The base of the corpus took from 16 to 28 minutes,
-so a time says little about a change to the code.
+so a time says little about a change to the code. `stmts` took 78 and 88
+minutes in two later runs.
+
+A release by hand (run 49180217923) took 2 hours and 49 minutes, and passed. The
+batteries with `-Weverything` took 55 to 69 minutes, next to the others. The six
+targets took 4 to 15 minutes, and `make test-dist` on the x86_64 Linux archive,
+in 4 parts, 46 to 76 minutes. Nothing is published before that.
 
 The nine jobs built `sc.wasm` apart, and all of them gave the same sha256. A
 build on the developer's machine gives another one, because the folder is
